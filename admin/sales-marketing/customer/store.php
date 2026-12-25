@@ -101,10 +101,15 @@ if (!hasPermission('customer', $requiredAction)) {
     exit;
 }
 
-$customer_type_id = isset($_POST['customer_type_id']) ? (int)$_POST['customer_type_id'] : 0;
 $sales_officer_id = isset($_POST['sales_officer_id']) ? (int)$_POST['sales_officer_id'] : 0;
-$firm_name        = trim($_POST['firm_name'] ?? '');
-$person_name      = trim($_POST['person_name'] ?? '');
+$firm_name                 = trim($_POST['firm_name'] ?? '');
+$company_establish_date_raw = trim($_POST['company_establish_date'] ?? '');
+$company_establish_date    = '';
+$person_name               = trim($_POST['person_name'] ?? '');
+$owner_dob_raw             = trim($_POST['owner_dob'] ?? '');
+$owner_dob                 = '';
+$marriage_anniversary_date_raw = trim($_POST['marriage_anniversary_date'] ?? '');
+$marriage_anniversary_date = '';
 $gst_no           = trim($_POST['gst_no'] ?? '');
 $mobile_no        = trim($_POST['mobile_no'] ?? '');
 $email            = trim($_POST['email'] ?? '');
@@ -156,9 +161,7 @@ $client_code      = trim($_POST['client_code'] ?? '');
 $country_id       = isset($_POST['country_id']) ? (int)$_POST['country_id'] : 0;
 $state_id         = isset($_POST['state_id']) ? (int)$_POST['state_id'] : 0;
 $city_id               = isset($_POST['city_id']) ? (int)$_POST['city_id'] : 0;
-$route_id              = trim($_POST['route_id'] ?? '');
 $zone_id               = isset($_POST['zone_id']) ? (int)$_POST['zone_id'] : 0;
-$booking_place         = trim($_POST['booking_place'] ?? '');
 $pincode               = trim($_POST['pincode'] ?? '');
 $is_channel_partner    = isset($_POST['is_channel_partner']) ? 1 : 0;
 $transport_by_id       = isset($_POST['transport_by_id']) ? (int)$_POST['transport_by_id'] : 0;
@@ -166,7 +169,6 @@ $transporter_detail_id = isset($_POST['transporter_detail_id']) ? (int)$_POST['t
 $remark                = trim($_POST['remark'] ?? '');
 
 // Additional Fields (all optional)
-$company_type_id     = isset($_POST['company_type_id']) ? (int)$_POST['company_type_id'] : 0;
 $pan_no              = trim($_POST['pan_no'] ?? '');
 $latitude            = trim($_POST['latitude'] ?? '');
 $longitude           = trim($_POST['longitude'] ?? '');
@@ -174,35 +176,70 @@ $cash_discount       = isset($_POST['cash_discount']) && is_numeric($_POST['cash
 $additional_discount = isset($_POST['additional_discount']) && is_numeric($_POST['additional_discount']) ? (float)$_POST['additional_discount'] : 0.00;
 $whatsapp_no         = trim($_POST['whatsapp_no'] ?? '');
 $cc_email            = trim($_POST['cc_email'] ?? '');
-$industry_type_id    = isset($_POST['industry_type_id']) ? (int)$_POST['industry_type_id'] : 0;
 $purchasing_from     = trim($_POST['purchasing_from'] ?? '');
 $address_line_2      = trim($_POST['address_line_2'] ?? '');
 $balance_type        = trim($_POST['balance_type'] ?? '');
 $opening_balance     = isset($_POST['opening_balance']) && is_numeric($_POST['opening_balance']) ? (float)$_POST['opening_balance'] : 0.00;
 
 // Server-side validation
-if ($customer_type_id <= 0) {
-    $response['message'] = 'Please select customer type.';
-    echo json_encode($response);
-    exit;
-}
-
 if ($sales_officer_id <= 0) {
-    $response['message'] = 'Please select sales officer.';
+    $response['message'] = 'Please select assigned sales person.';
     echo json_encode($response);
     exit;
 }
 
 if ($firm_name === '') {
-    $response['message'] = 'Firm name is required.';
+    $response['message'] = 'Customer Company Name is required.';
     echo json_encode($response);
     exit;
 }
 
+if ($company_establish_date_raw !== '') {
+    $company_establish_date = formatDate($company_establish_date_raw, 'Y-m-d');
+    if (empty($company_establish_date)) {
+        $response['message'] = 'Please enter a valid Company establish date.';
+        echo json_encode($response);
+        exit;
+    }
+    if ($company_establish_date > date('Y-m-d')) {
+        $response['message'] = 'Company establish date cannot be in the future.';
+        echo json_encode($response);
+        exit;
+    }
+}
+
 if ($person_name === '') {
-    $response['message'] = 'Person name is required.';
+    $response['message'] = 'Company Owner Name is required.';
     echo json_encode($response);
     exit;
+}
+
+if ($owner_dob_raw !== '') {
+    $owner_dob = formatDate($owner_dob_raw, 'Y-m-d');
+    if (empty($owner_dob)) {
+        $response['message'] = "Please enter a valid Owner's DOB.";
+        echo json_encode($response);
+        exit;
+    }
+    if ($owner_dob > date('Y-m-d')) {
+        $response['message'] = "Owner's DOB cannot be in the future.";
+        echo json_encode($response);
+        exit;
+    }
+}
+
+if ($marriage_anniversary_date_raw !== '') {
+    $marriage_anniversary_date = formatDate($marriage_anniversary_date_raw, 'Y-m-d');
+    if (empty($marriage_anniversary_date)) {
+        $response['message'] = 'Please enter a valid Date of Marriage Anniversary.';
+        echo json_encode($response);
+        exit;
+    }
+    if ($marriage_anniversary_date > date('Y-m-d')) {
+        $response['message'] = 'Date of Marriage Anniversary cannot be in the future.';
+        echo json_encode($response);
+        exit;
+    }
 }
 
 if ($mobile_no === '') {
@@ -315,7 +352,10 @@ if ($removeImage && $id > 0 && empty($imageName)) {
 }
 
 $firmNameEsc            = db_escape($firm_name);
+$companyEstablishDateSql = $company_establish_date !== '' ? "'" . db_escape($company_establish_date) . "'" : 'NULL';
 $personNameEsc          = db_escape($person_name);
+$ownerDobSql            = $owner_dob !== '' ? "'" . db_escape($owner_dob) . "'" : 'NULL';
+$marriageAnniversarySql = $marriage_anniversary_date !== '' ? "'" . db_escape($marriage_anniversary_date) . "'" : 'NULL';
 $gstNoEsc               = db_escape($gst_no);
 $mobileNoEsc            = db_escape($mobile_no);
 $emailEsc               = db_escape($email);
@@ -326,8 +366,6 @@ $billingAddressEsc      = db_escape($billing_address);
 $shippingAddressJsonEsc = db_escape($shippingAddressJson);
 $contactDetailJsonEsc   = db_escape($contactDetailJson);
 $clientCodeEsc          = db_escape($client_code);
-$routeIdEsc             = db_escape($route_id);
-$bookingPlaceEsc        = db_escape($booking_place);
 $pincodeEsc             = db_escape($pincode);
 $remarkEsc              = db_escape($remark);
 
@@ -342,10 +380,12 @@ $balanceTypeEsc    = db_escape($balance_type);
 
 if ($id > 0) {
     $sql = "UPDATE $tbl SET 
-                customer_type_id      = '$customer_type_id',
                 sales_officer_id      = '$sales_officer_id',
                 firm_name             = '$firmNameEsc',
+                company_establish_date = $companyEstablishDateSql,
                 person_name           = '$personNameEsc',
+                owner_dob             = $ownerDobSql,
+                marriage_anniversary_date = $marriageAnniversarySql,
                 gst_no                = '$gstNoEsc',
                 mobile_no             = '$mobileNoEsc',
                 email                 = '$emailEsc',
@@ -360,15 +400,12 @@ if ($id > 0) {
                 country_id            = '$country_id',
                 state_id              = '$state_id',
                 city_id               = '$city_id',
-                route_id              = '$routeIdEsc',
                 zone_id               = '$zone_id',
-                booking_place         = '$bookingPlaceEsc',
                 pincode               = '$pincodeEsc',
                 is_channel_partner    = '$is_channel_partner',
                 transport_by_id       = '$transport_by_id',
                 transporter_detail_id = '$transporter_detail_id',
                 remark                = '$remarkEsc',
-                company_type_id       = '$company_type_id',
                 pan_no                = '$panNoEsc',
                 latitude              = '$latitudeEsc',
                 longitude             = '$longitudeEsc',
@@ -376,7 +413,6 @@ if ($id > 0) {
                 additional_discount   = '$additional_discount',
                 whatsapp_no           = '$whatsappNoEsc',
                 cc_email              = '$ccEmailEsc',
-                industry_type_id      = '$industry_type_id',
                 purchasing_from       = '$purchasingFromEsc',
                 address_line_2        = '$addressLine2Esc',
                 balance_type          = '$balanceTypeEsc',
@@ -397,23 +433,23 @@ if ($id > 0) {
     $imageVal = $imageName !== null ? "'$imageName'" : "NULL";
 
     $sql = "INSERT INTO $tbl (
-                customer_type_id, sales_officer_id, firm_name, person_name, gst_no,
+                sales_officer_id, firm_name, company_establish_date, person_name, owner_dob, marriage_anniversary_date, gst_no,
                 mobile_no, email, turnover, turnover_year, address, billing_address,
                 shipping_address, contact_detail, category_id, client_code, country_id, state_id, city_id,
-                route_id, zone_id, booking_place, pincode, is_channel_partner,
+                zone_id, pincode, is_channel_partner,
                 transport_by_id, transporter_detail_id, remark,
-                company_type_id, pan_no, latitude, longitude, cash_discount, additional_discount,
-                whatsapp_no, cc_email, industry_type_id, purchasing_from, address_line_2,
+                pan_no, latitude, longitude, cash_discount, additional_discount,
+                whatsapp_no, cc_email, purchasing_from, address_line_2,
                 balance_type, opening_balance,
                 image, status, created_by, updated_by, created_at, updated_at
             ) VALUES (
-                '$customer_type_id', '$sales_officer_id', '$firmNameEsc', '$personNameEsc', '$gstNoEsc',
+                '$sales_officer_id', '$firmNameEsc', $companyEstablishDateSql, '$personNameEsc', $ownerDobSql, $marriageAnniversarySql, '$gstNoEsc',
                 '$mobileNoEsc', '$emailEsc', '$turnoverEsc', '$turnoverYearEsc', '$addressEsc', '$billingAddressEsc',
                 '$shippingAddressJsonEsc', '$contactDetailJsonEsc', '$category_id', '$clientCodeEsc', '$country_id', '$state_id', '$city_id',
-                '$routeIdEsc', '$zone_id', '$bookingPlaceEsc', '$pincodeEsc', '$is_channel_partner',
+                '$zone_id', '$pincodeEsc', '$is_channel_partner',
                 '$transport_by_id', '$transporter_detail_id', '$remarkEsc',
-                '$company_type_id', '$panNoEsc', '$latitudeEsc', '$longitudeEsc', '$cash_discount', '$additional_discount',
-                '$whatsappNoEsc', '$ccEmailEsc', '$industry_type_id', '$purchasingFromEsc', '$addressLine2Esc',
+                '$panNoEsc', '$latitudeEsc', '$longitudeEsc', '$cash_discount', '$additional_discount',
+                '$whatsappNoEsc', '$ccEmailEsc', '$purchasingFromEsc', '$addressLine2Esc',
                 '$balanceTypeEsc', '$opening_balance',
                 $imageVal, 1, '$userId', '$userId', NOW(), NOW()
             )";

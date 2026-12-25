@@ -28,7 +28,7 @@ if ($action === 'get_customers_by_type') {
     $customer_type_id = isset($_GET['customer_type_id']) ? (int)$_GET['customer_type_id'] : 0;
     $where = "status = 1";
     if ($customer_type_id > 0) {
-        $where .= " AND customer_type_id = $customer_type_id";
+        $where .= " AND COALESCE(customer_type_id, 0) IN (0, $customer_type_id)";
     }
     $customers = db_rows("SELECT id, firm_name, person_name FROM customer WHERE $where ORDER BY firm_name ASC");
     $data = [];

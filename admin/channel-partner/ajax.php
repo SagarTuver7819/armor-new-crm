@@ -16,28 +16,26 @@ checkPermissionOrDeny('channel-partner', 'views');
 $canEdit   = hasPermission('customer', 'updates');
 $canDelete = hasPermission('customer', 'deletes');
 
-$searchColumns = ['ct.name', 'c.firm_name', 'c.person_name', 'u.name', 'c.mobile_no', 'c.email', 'ci.name', 'z.name', 'c.client_code'];
+$searchColumns = ['c.firm_name', 'c.person_name', 'u.name', 'c.mobile_no', 'c.email', 'ci.name', 'z.name', 'c.client_code'];
 $columns = [
     0  => null,
-    1  => 'ct.name',
-    2  => 'c.firm_name',
-    3  => 'c.person_name',
-    4  => 'u.name',
-    5  => 'c.mobile_no',
-    6  => 'ci.name',
-    7  => 'z.name',
-    8  => 'c.client_code',
-    9  => 'c.status',
-    10 => null
+    1  => 'c.firm_name',
+    2  => 'c.person_name',
+    3  => 'u.name',
+    4  => 'c.mobile_no',
+    5  => 'ci.name',
+    6  => 'z.name',
+    7  => 'c.client_code',
+    8  => 'c.status',
+    9  => null
 ];
 
-$joins = "LEFT JOIN customer_type ct ON ct.id = c.customer_type_id
-          LEFT JOIN users u ON u.id = c.sales_officer_id
+$joins = "LEFT JOIN users u ON u.id = c.sales_officer_id
           LEFT JOIN (SELECT customer_id, MIN(id) AS system_user_id FROM users WHERE customer_id IS NOT NULL AND customer_id > 0 GROUP BY customer_id) cu ON cu.customer_id = c.id
           LEFT JOIN city ci ON ci.id = c.city_id
           LEFT JOIN zone z ON z.id = c.zone_id";
 
-$select = "c.*, ct.name AS customer_type_name, u.name AS sales_officer_name, cu.system_user_id, ci.name AS city_name, z.name AS zone_name";
+$select = "c.*, u.name AS sales_officer_name, cu.system_user_id, ci.name AS city_name, z.name AS zone_name";
 
 handle_datatable([
     'table'                => "$tbl c",
@@ -72,7 +70,6 @@ handle_datatable([
 
         return [
             $srNo,
-            htmlspecialchars($row['customer_type_name'] ?? '-'),
             htmlspecialchars($row['firm_name'] ?? '-'),
             htmlspecialchars($row['person_name'] ?? '-'),
             htmlspecialchars($row['sales_officer_name'] ?? '-'),

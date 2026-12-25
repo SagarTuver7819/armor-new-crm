@@ -460,7 +460,6 @@ $canEdit   = hasPermission('customer', 'updates');
 $canDelete = hasPermission('customer', 'deletes');
 
 $searchColumns = [
-    'ct.name',
     'u.name',
     'c.client_code',
     'c.firm_name',
@@ -478,41 +477,32 @@ $searchColumns = [
 
 $columns = [
     0 => null,
-    1 => 'ct.name',
-    2 => 'u.name',
-    3 => 'c.client_code',
-    4 => 'c.firm_name',
-    5 => 'c.person_name',
-    6 => 'c.gst_no',
-    7 => 'c.mobile_no',
-    8 => 's.name',
-    9 => 'ci.name',
-    10 => 'c.route_id',
-    11 => 'c.pincode',
-    12 => 'c.turnover',
-    13 => 'c.turnover_year',
-    14 => 'cat.name',
-    15 => null,
-    16 => 'c.created_at',
-    17 => 'c.status',
-    18 => null
+    1 => 'u.name',
+    2 => 'c.client_code',
+    3 => 'c.firm_name',
+    4 => 'c.person_name',
+    5 => 'c.gst_no',
+    6 => 'c.mobile_no',
+    7 => 's.name',
+    8 => 'ci.name',
+    9 => 'c.pincode',
+    10 => 'c.turnover',
+    11 => 'c.turnover_year',
+    12 => 'cat.name',
+    13 => null,
+    14 => 'c.created_at',
+    15 => 'c.status',
+    16 => null
 ];
 
-$routesMap = [
-    '1' => 'Kalavad Road',
-    '2' => 'Yagnik Road',
-    '3' => 'Palace Road',
-];
-
-$joins = "LEFT JOIN customer_type ct ON ct.id = c.customer_type_id
-          LEFT JOIN users u ON u.id = c.sales_officer_id
+$joins = "LEFT JOIN users u ON u.id = c.sales_officer_id
           LEFT JOIN (SELECT customer_id, MIN(id) AS system_user_id FROM users WHERE customer_id IS NOT NULL AND customer_id > 0 GROUP BY customer_id) cu ON cu.customer_id = c.id
           LEFT JOIN state s ON s.id = c.state_id
           LEFT JOIN city ci ON ci.id = c.city_id
           LEFT JOIN category cat ON cat.id = c.category_id
           LEFT JOIN zone z ON z.id = c.zone_id";
 
-$select = "c.*, ct.name AS customer_type_name, u.name AS sales_officer_name, cu.system_user_id, s.name AS state_name, ci.name AS city_name, cat.name AS category_name, z.name AS zone_name";
+$select = "c.*, u.name AS sales_officer_name, cu.system_user_id, s.name AS state_name, ci.name AS city_name, cat.name AS category_name, z.name AS zone_name";
 
 handle_datatable([
     'table'                => "$tbl c",
@@ -522,7 +512,7 @@ handle_datatable([
     'order_columns'        => $columns,
     'default_order_column' => 'c.id',
     'default_order_dir'    => 'DESC',
-    'row_callback'         => function ($row, $srNo) use ($tbl, $canEdit, $canDelete, $routesMap) {
+    'row_callback'         => function ($row, $srNo) use ($tbl, $canEdit, $canDelete) {
         $encId = encrypt_id($row['id']);
 
         $canAddQuotation = hasPermission('quotation', 'adds');
@@ -581,10 +571,6 @@ handle_datatable([
             $phoneHtml = '<div class="customer-phone-col">' . $phoneHtml . '</div>';
         }
 
-        // Route Name
-        $routeVal = (string)($row['route_id'] ?? '');
-        $routeName = $routesMap[$routeVal] ?? (!empty($routeVal) ? $routeVal : '-');
-
         // Image Path Column
         $imgHtml = '<div class="customer-table-img-placeholder"><i data-lucide="user" class="fs-18"></i></div>';
         if (!empty($row['image'])) {
@@ -605,7 +591,6 @@ handle_datatable([
 
         return [
             $srNo,
-            htmlspecialchars($row['customer_type_name'] ?? '-'),
             htmlspecialchars($row['sales_officer_name'] ?? '-'),
             htmlspecialchars($row['client_code'] ?? '-'),
             '<strong>' . htmlspecialchars($row['firm_name'] ?? '-') . '</strong>',
@@ -614,7 +599,6 @@ handle_datatable([
             $phoneHtml,
             htmlspecialchars($row['state_name'] ?? '-'),
             htmlspecialchars($row['city_name'] ?? '-'),
-            htmlspecialchars($routeName),
             htmlspecialchars($row['pincode'] ?? '-'),
             htmlspecialchars($row['turnover'] ?? '-'),
             htmlspecialchars($row['turnover_year'] ?? '-'),

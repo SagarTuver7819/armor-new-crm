@@ -396,15 +396,15 @@ include BASE_PATH . '/component/breadcrumb.php';
                                     <h6 class="fw-bold text-dark mb-0"><i data-lucide="user" class="fs-16 me-1 text-primary"></i> Customer Detail</h6>
                                 </div>
                                 <div class="row g-3 text-secondary fs-13">
-                                    <!-- Col 1: Firm Name, Person Name, Phone -->
+                                    <!-- Col 1: Customer Company Name, Company Owner Name, Phone -->
                                     <div class="col-lg-3 col-md-6 col-sm-12">
                                         <div class="d-flex flex-column gap-2">
                                             <div>
-                                                <span class="fw-medium text-dark d-block">Firm Name:</span>
+                                                <span class="fw-medium text-dark d-block">Customer Company Name:</span>
                                                 <span class="text-break" id="dispFirmName"><?= htmlspecialchars($customerInfo['firm_name'] ?: '-') ?></span>
                                             </div>
                                             <div>
-                                                <span class="fw-medium text-dark d-block">Person Name:</span>
+                                                <span class="fw-medium text-dark d-block">Company Owner Name:</span>
                                                 <span class="text-break" id="dispPersonName"><?= htmlspecialchars($customerInfo['person_name'] ?: '-') ?></span>
                                             </div>
                                             <div>

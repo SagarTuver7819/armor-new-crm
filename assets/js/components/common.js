@@ -386,7 +386,7 @@ $(document).ready(function () {
                                 <div class="mb-2">
                                     <label class="form-label fw-semibold text-dark small mb-1">Select Excel / CSV File <span class="text-danger">*</span></label>
                                     <input type="file" name="excel_file" id="importExcelFileInput" class="form-control" accept=".xls,.xlsx,.csv" required>
-                                    <div class="form-text text-muted" style="font-size: 11px;">Supported formats: .xls, .xlsx, .csv</div>
+                                    <div class="form-text text-muted" style="font-size: 11px;">Supported formats: .xlsx, .xls, .csv</div>
                                 </div>
 
                                 <div id="importErrorAlert" class="alert alert-danger py-2 px-3 mt-2 d-none" style="font-size: 12px; max-height: 180px; overflow-y: auto;"></div>
@@ -418,7 +418,7 @@ $(document).ready(function () {
         } else if (tbl === 'customer' || module === 'customer') {
             $('#importActionName').val('import_customer_excel');
             $('#btnDownloadSampleExcel').attr('href', SITE_URL + 'component/common.php?action=sample_customer_excel');
-            noteHtml = '<strong>Note:</strong> Firm Name and Mobile No are mandatory. Customer Type and Sales Person must exist in CRM masters; otherwise rows will be skipped.';
+            noteHtml = '<strong>Note:</strong> Red columns are mandatory: Sales Person, Customer Company Name, Company Owner Name, Mobile No and Email. Dates must be DD-MM-YYYY. Image is optional and is not imported from Excel. After editing the sample in Excel, save it as .xlsx and import that file.';
         }
 
         $('#commonImportExcelModal .alert-warning div').html(noteHtml);

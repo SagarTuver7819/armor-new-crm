@@ -11,10 +11,12 @@ $isEdit = $id > 0;
 
 $customer = [
     'id'                    => 0,
-    'customer_type_id'      => '',
     'sales_officer_id'      => '',
     'firm_name'             => '',
+    'company_establish_date'=> '',
     'person_name'           => '',
+    'owner_dob'             => '',
+    'marriage_anniversary_date' => '',
     'gst_no'                => '',
     'mobile_no'             => '',
     'email'                 => '',
@@ -29,15 +31,12 @@ $customer = [
     'country_id'            => '',
     'state_id'              => '',
     'city_id'               => '',
-    'route_id'              => '',
     'zone_id'               => '',
-    'booking_place'         => '',
     'pincode'               => '',
     'is_channel_partner'    => 0,
     'transport_by_id'       => '',
     'transporter_detail_id' => '',
     'remark'                => '',
-    'company_type_id'       => '',
     'pan_no'                => '',
     'latitude'              => '',
     'longitude'             => '',
@@ -45,7 +44,6 @@ $customer = [
     'additional_discount'   => '0',
     'whatsapp_no'           => '',
     'cc_email'              => '',
-    'industry_type_id'      => '',
     'purchasing_from'       => '',
     'address_line_2'        => '',
     'balance_type'          => '',
@@ -59,24 +57,30 @@ if ($isEdit) {
         die($pageNm . ' not found.');
     }
     $customer = array_merge($customer, $customerData);
+    foreach (['company_establish_date', 'owner_dob', 'marriage_anniversary_date'] as $dateField) {
+        if (!empty($customer[$dateField]) && $customer[$dateField] !== '0000-00-00') {
+            $customer[$dateField] = date('d-m-Y', strtotime($customer[$dateField]));
+        } else {
+            $customer[$dateField] = '';
+        }
+    }
 }
 
 // Master Dropdowns
-$customerTypes = db_rows("SELECT id, name FROM customer_type WHERE status = 1 ORDER BY id ASC");
-$companyTypes  = db_rows("SELECT id, name FROM company_type WHERE status = 1 ORDER BY name ASC");
-$industryTypes = db_rows("SELECT id, name FROM industry_type WHERE status = 1 ORDER BY name ASC");
 $categories    = db_rows("SELECT id, name FROM category WHERE status = 1 ORDER BY id ASC");
 $zones         = db_rows("SELECT id, name FROM zone WHERE status = 1 ORDER BY id ASC");
 $countries     = db_rows("SELECT id, name FROM country WHERE status = 1 ORDER BY id ASC");
 $transportBys  = db_rows("SELECT id, name FROM transport_by WHERE status = 1 ORDER BY id ASC");
 
-// Static Route Data
-$routes = [
-    '1' => 'Kalavad Road',
-    '2' => 'Yagnik Road',
-    '3' => 'Palace Road',
-];
-
+// New customer: India is selected by default, so its states load on open
+if (!$isEdit) {
+    foreach ($countries as $c) {
+        if (strcasecmp(trim($c['name']), 'India') === 0) {
+            $customer['country_id'] = $c['id'];
+            break;
+        }
+    }
+}
 
 // Sales Person Dropdown: Users whose role or designation is 'Sales Person'
 $salesPersons = db_rows("SELECT u.id, u.name 
@@ -108,27 +112,13 @@ include BASE_PATH . '/component/breadcrumb.php';
                     <?php endif; ?>
                     <input type="hidden" name="remove_image" id="remove_image" value="0">
 
-                    <!-- Row 1: Customer Type, Sales Officer, Firm Name, Person Name -->
+                    <!-- Row 1: Assigned Sales Person, Customer Company Name, Company establish date, Company Owner Name, Owner's DOB, Date of Marriage Anniversary -->
                     <div class="row g-3">
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
-                                <label class="form-label">Customer Type <span class="text-danger">*</span></label>
-                                <select name="customer_type_id" id="select-customer-type" class="form-select">
-                                    <option value="">Select Customer Type</option>
-                                    <?php foreach ($customerTypes as $type): ?>
-                                        <option value="<?= $type['id'] ?>" <?= ((int)$type['id'] === (int)$customer['customer_type_id']) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($type['name']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
-                                <label class="form-label">Sales Officer <span class="text-danger">*</span></label>
+                                <label class="form-label">Assigned Sales Person <span class="text-danger">*</span></label>
                                 <select name="sales_officer_id" id="select-sales-officer" class="form-select">
-                                    <option value="">Select Sales Officer</option>
+                                    <option value="">Select Assigned Sales Person</option>
                                     <?php foreach ($salesPersons as $sp): ?>
                                         <option value="<?= $sp['id'] ?>" <?= ((int)$sp['id'] === (int)$customer['sales_officer_id']) ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($sp['name']) ?>
@@ -140,17 +130,41 @@ include BASE_PATH . '/component/breadcrumb.php';
 
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
-                                <label class="form-label">Firm Name <span class="text-danger">*</span></label>
-                                <input type="text" name="firm_name" id="firm_name" class="form-control" placeholder="Enter Firm Name"
+                                <label class="form-label">Customer Company Name <span class="text-danger">*</span></label>
+                                <input type="text" name="firm_name" id="firm_name" class="form-control" placeholder="Enter Customer Company Name"
                                     value="<?= htmlspecialchars($customer['firm_name'] ?? '') ?>">
                             </div>
                         </div>
 
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
-                                <label class="form-label">Person Name <span class="text-danger">*</span></label>
-                                <input type="text" name="person_name" id="person_name" class="form-control" placeholder="Enter Person Name"
+                                <label class="form-label">Company establish date</label>
+                                <input type="text" name="company_establish_date" id="company_establish_date" class="form-control"
+                                    placeholder="DD-MM-YYYY" value="<?= htmlspecialchars($customer['company_establish_date'] ?? '') ?>">
+                            </div>
+                        </div>
+
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">Company Owner Name <span class="text-danger">*</span></label>
+                                <input type="text" name="person_name" id="person_name" class="form-control" placeholder="Enter Company Owner Name"
                                     value="<?= htmlspecialchars($customer['person_name'] ?? '') ?>">
+                            </div>
+                        </div>
+
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">Owner's DOB</label>
+                                <input type="text" name="owner_dob" id="owner_dob" class="form-control"
+                                    placeholder="DD-MM-YYYY" value="<?= htmlspecialchars($customer['owner_dob'] ?? '') ?>">
+                            </div>
+                        </div>
+
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">Date of Marriage Anniversary</label>
+                                <input type="text" name="marriage_anniversary_date" id="marriage_anniversary_date" class="form-control"
+                                    placeholder="DD-MM-YYYY" value="<?= htmlspecialchars($customer['marriage_anniversary_date'] ?? '') ?>">
                             </div>
                         </div>
 
@@ -219,14 +233,6 @@ include BASE_PATH . '/component/breadcrumb.php';
 
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
-                                <label class="form-label">Booking Place</label>
-                                <input type="text" name="booking_place" id="booking_place" class="form-control" placeholder="Enter Booking Place"
-                                    value="<?= htmlspecialchars($customer['booking_place'] ?? '') ?>">
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
                                 <label class="form-label">Country</label>
                                 <select name="country_id" id="select-country" class="form-select country_base_state">
                                     <option value="">Select Country</option>
@@ -253,20 +259,6 @@ include BASE_PATH . '/component/breadcrumb.php';
                                 <label class="form-label">City</label>
                                 <select name="city_id" id="select-city" class="form-select city_base_state">
                                     <option value="">Select City</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
-                                <label class="form-label">Route</label>
-                                <select name="route_id" id="select-route" class="form-select">
-                                    <option value="">Select Route</option>
-                                    <?php foreach ($routes as $rKey => $rLabel): ?>
-                                        <option value="<?= htmlspecialchars($rKey) ?>" <?= ((string)$customer['route_id'] === (string)$rKey) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($rLabel) ?>
-                                        </option>
-                                    <?php endforeach; ?>
                                 </select>
                             </div>
                         </div>
@@ -484,20 +476,6 @@ include BASE_PATH . '/component/breadcrumb.php';
                                 <div class="row g-3">
                                     <div class="col-lg-3 col-md-6 col-sm-12">
                                         <div class="mb-1">
-                                            <label class="form-label">Company Type</label>
-                                            <select name="company_type_id" id="select-company-type" class="form-select">
-                                                <option value="">Select Company Type</option>
-                                                <?php foreach ($companyTypes as $ct): ?>
-                                                    <option value="<?= $ct['id'] ?>" <?= ((int)$ct['id'] === (int)$customer['company_type_id']) ? 'selected' : '' ?>>
-                                                        <?= htmlspecialchars($ct['name']) ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
-                                        </div>
-                                    </div>
-
-                                    <div class="col-lg-3 col-md-6 col-sm-12">
-                                        <div class="mb-1">
                                             <label class="form-label">PAN Number</label>
                                             <input type="text" name="pan_no" id="pan_no" class="form-control text-uppercase" placeholder="Enter PAN Number" maxlength="10" value="<?= htmlspecialchars($customer['pan_no'] ?? '') ?>">
                                         </div>
@@ -544,20 +522,6 @@ include BASE_PATH . '/component/breadcrumb.php';
                                         <div class="mb-1">
                                             <label class="form-label">CC Email</label>
                                             <input type="email" name="cc_email" id="cc_email" class="form-control" placeholder="Enter CC Email" value="<?= htmlspecialchars($customer['cc_email'] ?? '') ?>">
-                                        </div>
-                                    </div>
-
-                                    <div class="col-lg-3 col-md-6 col-sm-12">
-                                        <div class="mb-1">
-                                            <label class="form-label">Type of Industry</label>
-                                            <select name="industry_type_id" id="select-industry-type" class="form-select">
-                                                <option value="">Select Type of Industry</option>
-                                                <?php foreach ($industryTypes as $it): ?>
-                                                    <option value="<?= $it['id'] ?>" <?= ((int)$it['id'] === (int)$customer['industry_type_id']) ? 'selected' : '' ?>>
-                                                        <?= htmlspecialchars($it['name']) ?>
-                                                    </option>
-                                                <?php endforeach; ?>
-                                            </select>
                                         </div>
                                     </div>
 
@@ -632,19 +596,33 @@ include BASE_PATH . '/include/footer.php';
             return null;
         }
 
-        initTomSelect('#select-customer-type');
         initTomSelect('#select-sales-officer');
         initTomSelect('#select-category');
-        initTomSelect('#select-route');
         initTomSelect('#select-zone');
         initTomSelect('#select-country');
         initTomSelect('#select-state');
         initTomSelect('#select-city');
         initTomSelect('#select-transport-by');
         initTomSelect('#select-transporter-detail');
-        initTomSelect('#select-company-type');
-        initTomSelect('#select-industry-type');
         initTomSelect('#select-balance-type');
+
+        if (typeof flatpickr !== 'undefined') {
+            flatpickr('#company_establish_date', {
+                dateFormat: 'd-m-Y',
+                allowInput: true,
+                maxDate: 'today'
+            });
+            flatpickr('#owner_dob', {
+                dateFormat: 'd-m-Y',
+                allowInput: true,
+                maxDate: 'today'
+            });
+            flatpickr('#marriage_anniversary_date', {
+                dateFormat: 'd-m-Y',
+                allowInput: true,
+                maxDate: 'today'
+            });
+        }
 
         // Dynamic Transporter Details based on Transport By
         function loadTransporterDetails(transportById, selectedDetailId, callback) {
@@ -1013,7 +991,7 @@ include BASE_PATH . '/include/footer.php';
             loadTransporterDetails(editTransportById, editTransporterDetailId);
         <?php endif; ?>
 
-        <?php if ($isEdit && !empty($customer['country_id'])): ?>
+        <?php if (!empty($customer['country_id'])): ?>
             let editCountryId = '<?= $customer['country_id'] ?>';
             let editStateId = '<?= $customer['state_id'] ?>';
             let editCityId = '<?= $customer['city_id'] ?>';
@@ -1073,9 +1051,6 @@ include BASE_PATH . '/include/footer.php';
         // Form Validation & Ajax Submission
         $("#customerForm").validate({
             rules: {
-                customer_type_id: {
-                    required: true
-                },
                 sales_officer_id: {
                     required: true
                 },
@@ -1131,21 +1106,18 @@ include BASE_PATH . '/include/footer.php';
                 }
             },
             messages: {
-                customer_type_id: {
-                    required: "Please select customer type"
-                },
                 sales_officer_id: {
-                    required: "Please select sales officer"
+                    required: "Please select assigned sales person"
                 },
                 firm_name: {
-                    required: "Please enter firm name",
-                    minlength: "Firm name must be at least 2 characters",
-                    maxlength: "Firm name cannot exceed 150 characters"
+                    required: "Please enter customer company name",
+                    minlength: "Customer Company Name must be at least 2 characters",
+                    maxlength: "Customer Company Name cannot exceed 150 characters"
                 },
                 person_name: {
-                    required: "Please enter person name",
-                    minlength: "Person name must be at least 2 characters",
-                    maxlength: "Person name cannot exceed 100 characters"
+                    required: "Please enter company owner name",
+                    minlength: "Company Owner Name must be at least 2 characters",
+                    maxlength: "Company Owner Name cannot exceed 100 characters"
                 },
                 mobile_no: {
                     required: "Please enter mobile number",
@@ -1174,7 +1146,7 @@ include BASE_PATH . '/include/footer.php';
             },
             errorElement: "span",
             errorClass: "validation-error text-danger",
-            ignore: ':hidden:not(#select-customer-type, #select-sales-officer, #select-category, #select-route, #select-zone, #select-country, #select-state, #select-city, #select-transport-by, #select-transporter-detail)',
+            ignore: ':hidden:not(#select-sales-officer, #select-category, #select-zone, #select-country, #select-state, #select-city, #select-transport-by, #select-transporter-detail)',
             errorPlacement: function(error, element) {
                 if (element.hasClass('form-select') && element[0].tomselect) {
                     error.insertAfter($(element[0].tomselect.wrapper));

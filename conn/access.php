@@ -103,10 +103,10 @@ function tableModules(string $tbl): array
 
     $sameName = [
         'banner', 'brand', 'category', 'city', 'company', 'company_type', 'complain', 'complain_category',
-        'complain_sub_category', 'country', 'customer_type', 'department', 'designation',
+        'complain_sub_category', 'country', 'department', 'designation',
         'dispatch_order_status', 'document_list', 'document_type', 'expense_category',
         'expense_sub_category', 'followup_reason', 'followup_status', 'followup_through',
-        'industry_type', 'leave_request', 'leave_type', 'manage_expense', 'module', 'news',
+        'leave_request', 'leave_type', 'manage_expense', 'module', 'news',
         'payment_type', 'product', 'quotation', 'source_of_inquiry', 'state', 'sub_category', 'tax',
         'terms_condition', 'transport_by', 'transporter_detail', 'unit', 'user_type', 'variant',
         'visit_purpose', 'zone'

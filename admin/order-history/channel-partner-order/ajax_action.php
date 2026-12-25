@@ -17,7 +17,7 @@ if ($action === 'get_customers_by_type') {
     
     $where = "status = 1 AND is_channel_partner = 1";
     if ($typeId > 0) {
-        $where .= " AND customer_type_id = $typeId";
+        $where .= " AND COALESCE(customer_type_id, 0) IN (0, $typeId)";
     }
     
     $customers = db_rows("SELECT id, firm_name, person_name, customer_type_id FROM customer WHERE $where ORDER BY firm_name ASC");
@@ -81,7 +81,6 @@ if ($action === 'get_customer_detail') {
         'shipping_addresses'    => array_values($shippingAddresses),
         'cash_discount'         => (float)($c['cash_discount'] ?? 0),
         'additional_discount'   => (float)($c['additional_discount'] ?? 0),
-        'booking_place'         => $c['booking_place'] ?? '',
         'booking_pincode'       => $c['pincode'] ?? '',
         'transport_by_id'       => (int)($c['transport_by_id'] ?? 0),
         'transporter_detail_id' => (int)($c['transporter_detail_id'] ?? 0)

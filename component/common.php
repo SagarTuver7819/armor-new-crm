@@ -75,13 +75,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'delete') {
             ['tbl' => 'customer', 'col' => 'zone_id', 'label' => 'Customers'],
             ['tbl' => 'complain', 'col' => 'zone_id', 'label' => 'Complains']
         ],
-        'customer_type' => [
-            ['tbl' => 'customer', 'col' => 'customer_type_id', 'label' => 'Customers'],
-            ['tbl' => 'quotation', 'col' => 'customer_type_id', 'label' => 'Quotations'],
-            ['tbl' => 'orders', 'col' => 'customer_type_id', 'label' => 'Orders'],
-            ['tbl' => 'complain', 'col' => 'customer_type_id', 'label' => 'Complains'],
-            ['tbl' => 'document_list', 'col' => 'customer_type_id', 'label' => 'Document Lists']
-        ],
         'document_type' => [
             ['tbl' => 'document_list', 'col' => 'document_type_id', 'label' => 'Document Lists']
         ],
@@ -97,10 +90,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'delete') {
             ['tbl' => 'orders', 'col' => 'transporter_detail_id', 'label' => 'Orders']
         ],
         'company_type' => [
-            ['tbl' => 'customer', 'col' => 'company_type_id', 'label' => 'Customers']
-        ],
-        'industry_type' => [
-            ['tbl' => 'customer', 'col' => 'industry_type_id', 'label' => 'Customers']
+            ['tbl' => 'company', 'col' => 'company_type_id', 'label' => 'Companies']
         ],
         'tax' => [
             ['tbl' => 'product', 'col' => 'tax_id', 'label' => 'Products']
@@ -579,6 +569,132 @@ if (isset($_GET['action']) && $_GET['action'] === 'sample_order_excel') {
     exit;
 }
 
+if (!function_exists('armor_xlsx_col_letter')) {
+    function armor_xlsx_col_letter($index)
+    {
+        $index = (int)$index + 1;
+        $letter = '';
+        while ($index > 0) {
+            $index--;
+            $letter = chr(65 + ($index % 26)) . $letter;
+            $index = intdiv($index, 26);
+        }
+        return $letter;
+    }
+}
+
+if (!function_exists('armor_xlsx_escape')) {
+    function armor_xlsx_escape($value)
+    {
+        return htmlspecialchars((string)$value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+}
+
+if (!function_exists('armor_build_customer_sample_xlsx')) {
+    function armor_build_customer_sample_xlsx($headers, $rows, $requiredHeaders)
+    {
+        if (!class_exists('ZipArchive')) {
+            return false;
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'crmxlsx');
+        if ($tmp === false) {
+            return false;
+        }
+
+        $zip = new ZipArchive();
+        if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
+            @unlink($tmp);
+            return false;
+        }
+
+        $required = [];
+        foreach ($requiredHeaders as $name) {
+            $required[strtolower($name)] = true;
+        }
+
+        $sheetRows = array_merge([$headers], $rows);
+        $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            . '<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+            . '<sheetFormatPr defaultRowHeight="18"/>'
+            . '<cols>';
+        for ($i = 0; $i < count($headers); $i++) {
+            $sheetXml .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="20" customWidth="1"/>';
+        }
+        $sheetXml .= '</cols><sheetData>';
+
+        foreach ($sheetRows as $rIdx => $row) {
+            $rowNum = $rIdx + 1;
+            $sheetXml .= '<row r="' . $rowNum . '">';
+            foreach ($headers as $cIdx => $headerName) {
+                $value = ($rIdx === 0) ? $headerName : ($row[$cIdx] ?? '');
+                $cellRef = armor_xlsx_col_letter($cIdx) . $rowNum;
+                $style = ($rIdx === 0)
+                    ? (isset($required[strtolower($headerName)]) ? 2 : 3)
+                    : 1;
+                $sheetXml .= '<c r="' . $cellRef . '" t="inlineStr" s="' . $style . '"><is><t xml:space="preserve">' . armor_xlsx_escape($value) . '</t></is></c>';
+            }
+            $sheetXml .= '</row>';
+        }
+        $sheetXml .= '</sheetData></worksheet>';
+
+        $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            . '<fonts count="3">'
+            . '<font><sz val="11"/><name val="Calibri"/></font>'
+            . '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+            . '<font><b/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font>'
+            . '</fonts>'
+            . '<fills count="3">'
+            . '<fill><patternFill patternType="none"/></fill>'
+            . '<fill><patternFill patternType="gray125"/></fill>'
+            . '<fill><patternFill patternType="solid"><fgColor rgb="FFFF0000"/><bgColor indexed="64"/></patternFill></fill>'
+            . '</fills>'
+            . '<borders count="2">'
+            . '<border><left/><right/><top/><bottom/><diagonal/></border>'
+            . '<border><left style="thin"><color rgb="FFD4D4D4"/></left><right style="thin"><color rgb="FFD4D4D4"/></right><top style="thin"><color rgb="FFD4D4D4"/></top><bottom style="thin"><color rgb="FFD4D4D4"/></bottom><diagonal/></border>'
+            . '</borders>'
+            . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+            . '<cellXfs count="4">'
+            . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+            . '<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+            . '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+            . '<xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+            . '</cellXfs>'
+            . '</styleSheet>';
+
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            . '<Default Extension="xml" ContentType="application/xml"/>'
+            . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            . '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+            . '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+            . '</Types>');
+        $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+            . '</Relationships>');
+        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+            . '<sheets><sheet name="Customer Sample" sheetId="1" r:id="rId1"/></sheets>'
+            . '</workbook>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            . '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+            . '</Relationships>');
+        $zip->addFromString('xl/styles.xml', $styles);
+        $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
+        $zip->close();
+
+        $binary = file_get_contents($tmp);
+        @unlink($tmp);
+        return ($binary === false || $binary === '') ? false : $binary;
+    }
+}
+
 if (isset($_GET['action']) && $_GET['action'] === 'sample_customer_excel') {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
@@ -587,111 +703,213 @@ if (isset($_GET['action']) && $_GET['action'] === 'sample_customer_excel') {
         die('Permission denied.');
     }
 
+    $sampleSales = db_row("SELECT u.name
+                           FROM users u
+                           LEFT JOIN designation d ON d.id = u.designation_id
+                           WHERE u.status = 1 AND d.name LIKE '%Sales Person%'
+                           ORDER BY u.id ASC LIMIT 1");
+    $sampleCategory = db_row("SELECT name FROM category WHERE status = 1 ORDER BY id ASC LIMIT 1");
+    $sampleZone = db_row("SELECT name FROM zone WHERE status = 1 ORDER BY id ASC LIMIT 1");
+    $sampleTransport = db_row("SELECT id, name FROM transport_by WHERE status = 1 ORDER BY id ASC LIMIT 1");
+    $sampleTransportId = (int)($sampleTransport['id'] ?? 0);
+    $sampleTransporter = $sampleTransportId > 0
+        ? db_row("SELECT name FROM transporter_detail WHERE status = 1 AND transport_by_id = $sampleTransportId ORDER BY id ASC LIMIT 1")
+        : null;
+
+    $salesPersonName = $sampleSales['name'] ?? 'Rahul Mehta';
+    $categoryName = $sampleCategory['name'] ?? 'FIRE FIGHTING PRODUCTS';
+    $zoneName = $sampleZone['name'] ?? 'Central Zone';
+    $transportByName = $sampleTransport['name'] ?? 'Road';
+    $transporterName = $sampleTransporter['name'] ?? 'Eagle Cargo';
+
+    $sampleCusts = [
+        [
+            'sales_person_name'          => $salesPersonName,
+            'firm_name'                  => 'SEAWIND SYSTEM',
+            'company_establish_date'     => '15-08-2010',
+            'person_name'                => 'Seawind Info',
+            'owner_dob'                  => '12-05-1985',
+            'marriage_anniversary_date'  => '18-11-2012',
+            'gst_no'                     => '24AAAAA0000A1Z5',
+            'mobile_no'                  => '9876543210',
+            'email'                      => 'info@seawind.com',
+            'category_name'              => $categoryName,
+            'client_code'                => 'GJ0001',
+            'turnover'                   => '1000',
+            'turnover_year'              => '2025-2026',
+            'country_name'               => 'India',
+            'state_name'                 => 'Gujarat',
+            'city_name'                  => 'Rajkot',
+            'zone_name'                  => $zoneName,
+            'pincode'                    => '360001',
+            'transport_by_name'          => $transportByName,
+            'transporter_detail_name'    => $transporterName,
+            'address'                    => 'Gondal Road, Rajkot',
+            'remark'                     => 'Sample customer',
+            'billing_address'            => 'Gondal Road, Rajkot',
+            'is_channel_partner'         => 'No',
+            'shipping_address'           => 'Gondal Road, Rajkot',
+            'contact_phone_no'           => '9876500001',
+            'contact_person_name'        => 'Amit Shah',
+            'pan_no'                     => 'ABCDE1234F',
+            'latitude'                   => '22.303895',
+            'longitude'                  => '70.802160',
+            'cash_discount'              => '0.00',
+            'additional_discount'        => '0.00',
+            'whatsapp_no'                => '9876543210',
+            'cc_email'                   => 'cc@seawind.com',
+            'purchasing_from'            => 'Rajkot',
+            'address_line_2'             => 'Near Circle',
+            'balance_type'               => 'Credit',
+            'opening_balance'            => '0.00'
+        ],
+        [
+            'sales_person_name'          => $salesPersonName,
+            'firm_name'                  => 'ARMOR TRADERS',
+            'company_establish_date'     => '01-04-2016',
+            'person_name'                => 'Rajesh Patel',
+            'owner_dob'                  => '20-01-1980',
+            'marriage_anniversary_date'  => '',
+            'gst_no'                     => '24BBBBB1111B1Z2',
+            'mobile_no'                  => '9825012345',
+            'email'                      => 'sales@armortraders.com',
+            'category_name'              => $categoryName,
+            'client_code'                => 'GJ0002',
+            'turnover'                   => '2500',
+            'turnover_year'              => '2025-2026',
+            'country_name'               => 'India',
+            'state_name'                 => 'Gujarat',
+            'city_name'                  => 'Surat',
+            'zone_name'                  => $zoneName,
+            'pincode'                    => '395001',
+            'transport_by_name'          => $transportByName,
+            'transporter_detail_name'    => $transporterName,
+            'address'                    => 'Ring Road, Surat',
+            'remark'                     => '',
+            'billing_address'            => 'Ring Road, Surat',
+            'is_channel_partner'         => 'Yes',
+            'shipping_address'           => 'Ring Road, Surat',
+            'contact_phone_no'           => '9825000002',
+            'contact_person_name'        => 'Mehul Patel',
+            'pan_no'                     => 'BBBBB1111B',
+            'latitude'                   => '21.170240',
+            'longitude'                  => '72.831062',
+            'cash_discount'              => '0.00',
+            'additional_discount'        => '0.00',
+            'whatsapp_no'                => '9825012345',
+            'cc_email'                   => 'info@armortraders.com',
+            'purchasing_from'            => 'Surat',
+            'address_line_2'             => 'Opposite Market',
+            'balance_type'               => 'Debit',
+            'opening_balance'            => '500.00'
+        ]
+    ];
+
+    $sampleHeaders = [
+        'Sales Person',
+        'Customer Company Name',
+        'Company Establish Date',
+        'Company Owner Name',
+        "Owner's DOB",
+        'Date of Marriage Anniversary',
+        'GST No',
+        'Mobile No',
+        'Email',
+        'Category',
+        'Client Code',
+        'Turnover',
+        'Turnover Year',
+        'Country',
+        'State',
+        'City',
+        'Zone',
+        'Pincode',
+        'Transport By',
+        'Transporter Detail',
+        'Address',
+        'Remark',
+        'Billing Address',
+        'Is Channel Partner',
+        'Shipping Address',
+        'Contact Phone No',
+        'Contact Person Name',
+        'Pan Number',
+        'Latitude',
+        'Longitude',
+        'Cash Discount',
+        'Additional Discount',
+        'WhatsApp No',
+        'CC Email',
+        'Purchasing From',
+        'Address Line 2',
+        'Balance Type',
+        'Opening Balance'
+    ];
+    $sampleRows = [];
+    foreach ($sampleCusts as $sc) {
+        $sampleRows[] = [
+            $sc['sales_person_name'] ?? '',
+            $sc['firm_name'] ?? '',
+            $sc['company_establish_date'] ?? '',
+            $sc['person_name'] ?? '',
+            $sc['owner_dob'] ?? '',
+            $sc['marriage_anniversary_date'] ?? '',
+            $sc['gst_no'] ?? '',
+            $sc['mobile_no'] ?? '',
+            $sc['email'] ?? '',
+            $sc['category_name'] ?? '',
+            $sc['client_code'] ?? '',
+            $sc['turnover'] ?? '0',
+            $sc['turnover_year'] ?? '',
+            $sc['country_name'] ?? 'India',
+            $sc['state_name'] ?? 'Gujarat',
+            $sc['city_name'] ?? '',
+            $sc['zone_name'] ?? '',
+            $sc['pincode'] ?? '',
+            $sc['transport_by_name'] ?? '',
+            $sc['transporter_detail_name'] ?? '',
+            $sc['address'] ?? '',
+            $sc['remark'] ?? '',
+            $sc['billing_address'] ?? '',
+            $sc['is_channel_partner'] ?? 'No',
+            $sc['shipping_address'] ?? '',
+            $sc['contact_phone_no'] ?? '',
+            $sc['contact_person_name'] ?? '',
+            $sc['pan_no'] ?? '',
+            $sc['latitude'] ?? '',
+            $sc['longitude'] ?? '',
+            $sc['cash_discount'] ?? '0.00',
+            $sc['additional_discount'] ?? '0.00',
+            $sc['whatsapp_no'] ?? '',
+            $sc['cc_email'] ?? '',
+            $sc['purchasing_from'] ?? '',
+            $sc['address_line_2'] ?? '',
+            $sc['balance_type'] ?? '',
+            $sc['opening_balance'] ?? '0.00'
+        ];
+    }
+
+    $xlsxBinary = armor_build_customer_sample_xlsx(
+        $sampleHeaders,
+        $sampleRows,
+        ['Sales Person', 'Customer Company Name', 'Company Owner Name', 'Mobile No', 'Email']
+    );
+    if ($xlsxBinary !== false) {
+        $filename = 'Customer_Import_Sample_' . date('Y-m-d') . '.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Length: ' . strlen($xlsxBinary));
+        header('Pragma: no-cache');
+        header('Expires: 0');
+        echo $xlsxBinary;
+        exit;
+    }
+
     $filename = 'Customer_Import_Sample_' . date('Y-m-d') . '.xls';
     header('Content-Type: application/vnd.ms-excel; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $filename . '"');
     header('Pragma: no-cache');
     header('Expires: 0');
-
-    // Fetch sample data (up to 2 rows so user has multiple sample records with proper borders)
-    $sampleCusts = db_rows("SELECT c.*, ct.name as customer_type_name, u.name as sales_person_name,
-                                   co.name as country_name, s.name as state_name, ci.name as city_name,
-                                   z.name as zone_name, cpt.name as company_type_name,
-                                   tb.name as transport_by_name, td.name as transporter_detail_name,
-                                   it.name as industry_type_name
-                            FROM customer c 
-                            LEFT JOIN customer_type ct ON ct.id = c.customer_type_id
-                            LEFT JOIN users u ON u.id = c.sales_officer_id
-                            LEFT JOIN country co ON co.id = c.country_id
-                            LEFT JOIN state s ON s.id = c.state_id
-                            LEFT JOIN city ci ON ci.id = c.city_id
-                            LEFT JOIN zone z ON z.id = c.zone_id
-                            LEFT JOIN company_type cpt ON cpt.id = c.company_type_id
-                            LEFT JOIN transport_by tb ON tb.id = c.transport_by_id
-                            LEFT JOIN transporter_detail td ON td.id = c.transporter_detail_id
-                            LEFT JOIN industry_type it ON it.id = c.industry_type_id
-                            WHERE c.firm_name IS NOT NULL AND c.firm_name != ''
-                            ORDER BY c.id DESC LIMIT 2");
-
-    if (empty($sampleCusts)) {
-        $sampleCusts = [
-            [
-                'customer_type_name'      => 'Wholesaler',
-                'sales_person_name'       => 'Admin',
-                'firm_name'               => 'SEAWIND SYSTEM',
-                'person_name'             => 'Seawind Info',
-                'client_code'             => 'CC-001',
-                'gst_no'                  => '24AAAAA0000A1Z5',
-                'mobile_no'               => '9876543210',
-                'email'                   => 'info@seawind.com',
-                'turnover'                => '1000',
-                'turnover_year'           => '2025-26',
-                'address'                 => 'Gondal Road, Rajkot',
-                'address_line_2'          => 'Near Circle',
-                'billing_address'         => 'Gondal Road, Rajkot',
-                'shipping_address'        => 'Gondal Road, Rajkot',
-                'country_name'            => 'India',
-                'state_name'              => 'Gujarat',
-                'city_name'               => 'Rajkot',
-                'route_id'                => 'Kalavad Road',
-                'zone_name'               => 'Central Zone',
-                'booking_place'           => 'Rajkot',
-                'pincode'                 => '360001',
-                'company_type_name'       => 'Private Limited',
-                'pan_no'                  => 'ABCDE1234F',
-                'cash_discount'           => '0.00',
-                'additional_discount'     => '0.00',
-                'whatsapp_no'             => '9876543210',
-                'cc_email'                => 'cc@seawind.com',
-                'industry_type_name'      => 'Manufacturing',
-                'purchasing_from'         => 'Rajkot',
-                'balance_type'            => 'Credit',
-                'opening_balance'         => '0.00',
-                'transport_by_name'       => 'Road',
-                'transporter_detail_name' => 'Eagle Cargo'
-            ]
-        ];
-    }
-
-    // If only 1 record exists in database, add a clean second demo row
-    if (count($sampleCusts) === 1) {
-        $first = $sampleCusts[0];
-        $sampleCusts[] = [
-            'customer_type_name'      => $first['customer_type_name'] ?? 'Retailer',
-            'sales_person_name'       => $first['sales_person_name'] ?? 'Admin',
-            'firm_name'               => 'ARMOR TRADERS',
-            'person_name'             => 'Rajesh Patel',
-            'client_code'             => 'CC-002',
-            'gst_no'                  => '24BBBBB1111B1Z2',
-            'mobile_no'               => '9825012345',
-            'email'                   => 'sales@armortraders.com',
-            'turnover'                => '2500',
-            'turnover_year'           => '2025-26',
-            'address'                 => 'Ring Road, Surat',
-            'address_line_2'          => 'Opposite Market',
-            'billing_address'         => 'Ring Road, Surat',
-            'shipping_address'        => 'Ring Road, Surat',
-            'country_name'            => $first['country_name'] ?? 'India',
-            'state_name'              => $first['state_name'] ?? 'Gujarat',
-            'city_name'               => 'Surat',
-            'route_id'                => 'Varachha',
-            'zone_name'               => 'South Zone',
-            'booking_place'           => 'Surat',
-            'pincode'                 => '395001',
-            'company_type_name'       => 'Partnership',
-            'pan_no'                  => 'BBBBB1111B',
-            'cash_discount'           => '0.00',
-            'additional_discount'     => '0.00',
-            'whatsapp_no'             => '9825012345',
-            'cc_email'                => 'info@armortraders.com',
-            'industry_type_name'      => $first['industry_type_name'] ?? 'Wholesale',
-            'purchasing_from'         => 'Surat',
-            'balance_type'            => 'Debit',
-            'opening_balance'         => '500.00',
-            'transport_by_name'       => $first['transport_by_name'] ?? 'Road',
-            'transporter_detail_name' => $first['transporter_detail_name'] ?? 'Eagle Cargo'
-        ];
-    }
     ?>
     <html xmlns:o="urn:schemas-microsoft-com:office:office"
           xmlns:x="urn:schemas-microsoft-com:office:excel"
@@ -749,31 +967,33 @@ if (isset($_GET['action']) && $_GET['action'] === 'sample_customer_excel') {
         <table border="1" cellpadding="5" cellspacing="0" style="border-collapse: collapse;">
             <thead>
                 <tr>
-                    <th class="head-red" style="width: 140px;">Customer Type</th>
                     <th class="head-red" style="width: 140px;">Sales Person</th>
-                    <th class="head-red" style="width: 180px;">Firm Name</th>
-                    <th class="head-red" style="width: 150px;">Person Name</th>
+                    <th class="head-red" style="width: 180px;">Customer Company Name</th>
+                    <th class="head-normal" style="width: 150px;">Company Establish Date</th>
+                    <th class="head-red" style="width: 150px;">Company Owner Name</th>
+                    <th class="head-normal" style="width: 120px;">Owner's DOB</th>
+                    <th class="head-normal" style="width: 180px;">Date of Marriage Anniversary</th>
                     <th class="head-normal" style="width: 140px;">GST No</th>
                     <th class="head-red" style="width: 120px;">Mobile No</th>
                     <th class="head-red" style="width: 180px;">Email</th>
-                    <th class="head-normal" style="width: 160px;">Address</th>
+                    <th class="head-normal" style="width: 160px;">Category</th>
                     <th class="head-normal" style="width: 110px;">Client Code</th>
                     <th class="head-normal" style="width: 110px;">Turnover</th>
                     <th class="head-normal" style="width: 120px;">Turnover Year</th>
-                    <th class="head-normal" style="width: 130px;">Booking Place</th>
-                    <th class="head-normal" style="width: 180px;">Address 2</th>
                     <th class="head-normal" style="width: 100px;">Country</th>
                     <th class="head-normal" style="width: 110px;">State</th>
                     <th class="head-normal" style="width: 110px;">City</th>
-                    <th class="head-normal" style="width: 100px;">Route</th>
                     <th class="head-normal" style="width: 110px;">Zone</th>
                     <th class="head-normal" style="width: 100px;">Pincode</th>
                     <th class="head-normal" style="width: 130px;">Transport By</th>
                     <th class="head-normal" style="width: 180px;">Transporter Detail</th>
-                    <th class="head-normal" style="width: 130px;">Balance Type</th>
-                    <th class="head-normal" style="width: 220px;">Shipping Address</th>
+                    <th class="head-normal" style="width: 160px;">Address</th>
+                    <th class="head-normal" style="width: 160px;">Remark</th>
                     <th class="head-normal" style="width: 220px;">Billing Address</th>
-                    <th class="head-normal" style="width: 140px;">Company Type</th>
+                    <th class="head-normal" style="width: 140px;">Is Channel Partner</th>
+                    <th class="head-normal" style="width: 220px;">Shipping Address</th>
+                    <th class="head-normal" style="width: 130px;">Contact Phone No</th>
+                    <th class="head-normal" style="width: 160px;">Contact Person Name</th>
                     <th class="head-normal" style="width: 120px;">Pan Number</th>
                     <th class="head-normal" style="width: 100px;">Latitude</th>
                     <th class="head-normal" style="width: 100px;">Longitude</th>
@@ -781,49 +1001,42 @@ if (isset($_GET['action']) && $_GET['action'] === 'sample_customer_excel') {
                     <th class="head-normal" style="width: 130px;">Additional Discount</th>
                     <th class="head-normal" style="width: 120px;">WhatsApp No</th>
                     <th class="head-normal" style="width: 180px;">CC Email</th>
-                    <th class="head-normal" style="width: 150px;">Industry Type</th>
                     <th class="head-normal" style="width: 130px;">Purchasing From</th>
+                    <th class="head-normal" style="width: 180px;">Address Line 2</th>
+                    <th class="head-normal" style="width: 130px;">Balance Type</th>
                     <th class="head-normal" style="width: 110px;">Opening Balance</th>
-                    <th class="head-normal" style="width: 110px;">Type</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($sampleCusts as $sc): ?>
-                <?php
-                    $sShip = $sc['shipping_address'] ?? '';
-                    if (!empty($sShip)) {
-                        $decoded = json_decode($sShip, true);
-                        if (is_array($decoded)) {
-                            $sShip = reset($decoded);
-                        }
-                    }
-                ?>
                 <tr>
-                    <td class="text-left"><?= htmlspecialchars($sc['customer_type_name'] ?? 'Wholesaler') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['sales_person_name'] ?? 'Admin') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['sales_person_name'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['firm_name'] ?? '') ?></td>
+                    <td class="text-center" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['company_establish_date'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['person_name'] ?? '') ?></td>
+                    <td class="text-center" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['owner_dob'] ?? '') ?></td>
+                    <td class="text-center" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['marriage_anniversary_date'] ?? '') ?></td>
                     <td class="text-left" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['gst_no'] ?? '') ?></td>
                     <td class="text-right" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['mobile_no'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['email'] ?? '') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['address'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['category_name'] ?? '') ?></td>
                     <td class="text-left" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['client_code'] ?? '') ?></td>
                     <td class="text-right"><?= htmlspecialchars($sc['turnover'] ?? '0') ?></td>
                     <td class="text-left" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['turnover_year'] ?? '') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['booking_place'] ?? '') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['address_line_2'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['country_name'] ?? 'India') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['state_name'] ?? 'Gujarat') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['city_name'] ?? 'Rajkot') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['route_id'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['city_name'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['zone_name'] ?? '') ?></td>
                     <td class="text-right" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['pincode'] ?? '') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['transport_by_name'] ?? 'Road') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['transport_by_name'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['transporter_detail_name'] ?? '') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['balance_type'] ?? 'Credit') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sShip ?: ($sc['address'] ?? '')) ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['billing_address'] ?? ($sc['address'] ?? '')) ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['company_type_name'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['address'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['remark'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['billing_address'] ?? '') ?></td>
+                    <td class="text-center"><?= htmlspecialchars($sc['is_channel_partner'] ?? 'No') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['shipping_address'] ?? '') ?></td>
+                    <td class="text-right" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['contact_phone_no'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['contact_person_name'] ?? '') ?></td>
                     <td class="text-left" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['pan_no'] ?? '') ?></td>
                     <td class="text-right"><?= htmlspecialchars($sc['latitude'] ?? '') ?></td>
                     <td class="text-right"><?= htmlspecialchars($sc['longitude'] ?? '') ?></td>
@@ -831,10 +1044,10 @@ if (isset($_GET['action']) && $_GET['action'] === 'sample_customer_excel') {
                     <td class="text-right"><?= htmlspecialchars($sc['additional_discount'] ?? '0.00') ?></td>
                     <td class="text-right" style="mso-number-format:'\@';"><?= htmlspecialchars($sc['whatsapp_no'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['cc_email'] ?? '') ?></td>
-                    <td class="text-left"><?= htmlspecialchars($sc['industry_type_name'] ?? '') ?></td>
                     <td class="text-left"><?= htmlspecialchars($sc['purchasing_from'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['address_line_2'] ?? '') ?></td>
+                    <td class="text-left"><?= htmlspecialchars($sc['balance_type'] ?? '') ?></td>
                     <td class="text-right"><?= htmlspecialchars($sc['opening_balance'] ?? '0.00') ?></td>
-                    <td class="text-center"><?= !empty($sc['balance_type']) ? htmlspecialchars($sc['balance_type']) : 'Credit' ?></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -968,7 +1181,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_order_excel') {
     $groupedOrders = []; // Group items by Order (order_no or customer+date)
 
     // Pre-cache Customers
-    $allCustomers = db_rows("SELECT id, firm_name, person_name, client_code, customer_type_id, gst_no, address, city_id, state_id, booking_place, pincode FROM customer");
+    $allCustomers = db_rows("SELECT id, firm_name, person_name, client_code, customer_type_id, gst_no, address, city_id, state_id, pincode FROM customer");
     $custByClientCode = [];
     $custByName = [];
     foreach ($allCustomers as $c) {
@@ -1095,16 +1308,15 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_order_excel') {
             $newGstEsc = db_escape($gstNo);
             $newAddrEsc = db_escape($newAddr);
             $newShipEsc = db_escape($shipping ?: $newAddr);
-            $newBPlaceEsc = db_escape($bPlace);
             $newBPincodeEsc = db_escape($bPincode);
 
             $insCustSql = "INSERT INTO customer (
                 customer_type_id, firm_name, person_name, client_code, gst_no,
-                address, billing_address, shipping_address, booking_place, pincode,
+                address, billing_address, shipping_address, pincode,
                 country_id, state_id, city_id, status, created_by, updated_by, created_at, updated_at
             ) VALUES (
                 $defCustTypeId, '$newFirmNameEsc', '$newFirmNameEsc', '$newClientCodeEsc', '$newGstEsc',
-                '$newAddrEsc', '$newAddrEsc', '$newShipEsc', '$newBPlaceEsc', '$newBPincodeEsc',
+                '$newAddrEsc', '$newAddrEsc', '$newShipEsc', '$newBPincodeEsc',
                 $defCountryId, $defStateId, $defCityId, 1, $currentUserId, $currentUserId, NOW(), NOW()
             )";
 
@@ -1120,7 +1332,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_order_excel') {
                     'address'          => $newAddr,
                     'city_id'          => $defCityId,
                     'state_id'         => $defStateId,
-                    'booking_place'    => $bPlace,
                     'pincode'          => $bPincode
                 ];
 
@@ -1173,7 +1384,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_order_excel') {
         $currPoDate = $poDate !== '' ? $poDate : $lastPoDate;
         $currShipping = $shipping !== '' ? $shipping : ($lastShipping ?: ($matchedCust['address'] ?? ''));
         $currBilling = $billing !== '' ? $billing : ($lastBilling ?: ($matchedCust['address'] ?? ''));
-        $currBPlace = $bPlace !== '' ? $bPlace : ($lastBPlace ?: ($matchedCust['booking_place'] ?? ''));
+        $currBPlace = $bPlace !== '' ? $bPlace : $lastBPlace;
         $currBPincode = $bPincode !== '' ? $bPincode : ($lastBPincode ?: ($matchedCust['pincode'] ?? ''));
 
         // Group Key: use Order No if present, otherwise unique per Customer + Date + sequential order batch
@@ -1453,6 +1664,11 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
         exit;
     }
 
+    if (stripos($fileContent, 'Excel Workbook Frameset') !== false) {
+        echo json_encode(['status' => false, 'message' => 'Excel saved this file as a web page, and the customer rows are stored outside the uploaded file. Open the file in Excel, use Save As, choose Excel Workbook (.xlsx), and import that .xlsx file.']);
+        exit;
+    }
+
     $rowsData = [];
 
     // 1. Try parsing as standard modern Excel (.xlsx / Zip)
@@ -1483,6 +1699,15 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
 
             // Read first worksheet
             $sheetXml = $zip->getFromName('xl/worksheets/sheet1.xml');
+            if ($sheetXml === false) {
+                for ($zi = 0; $zi < $zip->numFiles; $zi++) {
+                    $zipName = $zip->getNameIndex($zi);
+                    if (preg_match('#^xl/worksheets/sheet\d+\.xml$#', $zipName)) {
+                        $sheetXml = $zip->getFromName($zipName);
+                        break;
+                    }
+                }
+            }
             if ($sheetXml) {
                 $sheetDom = @simplexml_load_string($sheetXml);
                 if ($sheetDom && isset($sheetDom->sheetData->row)) {
@@ -1503,8 +1728,16 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                             $val = isset($cNode->v) ? (string)$cNode->v : '';
                             if ($tType === 's' && isset($sharedStrings[(int)$val])) {
                                 $val = $sharedStrings[(int)$val];
-                            } elseif ($tType === 'inlineStr' && isset($cNode->is->t)) {
-                                $val = (string)$cNode->is->t;
+                            } elseif ($tType === 'inlineStr') {
+                                if (isset($cNode->is->t)) {
+                                    $val = (string)$cNode->is->t;
+                                } elseif (isset($cNode->is->r)) {
+                                    $tPart = '';
+                                    foreach ($cNode->is->r as $rPart) {
+                                        $tPart .= (string)$rPart->t;
+                                    }
+                                    $val = $tPart;
+                                }
                             }
                             $rowCells[$colIndex] = trim((string)$val);
                         }
@@ -1525,7 +1758,45 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
         }
     }
 
-    // 2. Fallback: Check if HTML Excel (.xls HTML table)
+    // 2. Fallback: Excel 2003 XML Spreadsheet
+    if (empty($rowsData) && (stripos($fileContent, 'urn:schemas-microsoft-com:office:spreadsheet') !== false || stripos($fileContent, '<Workbook') !== false)) {
+        $xml = @simplexml_load_string($fileContent);
+        if ($xml) {
+            $ssNs = 'urn:schemas-microsoft-com:office:spreadsheet';
+            $xml->registerXPathNamespace('ss', $ssNs);
+            $worksheets = $xml->xpath('//ss:Worksheet');
+            if (!empty($worksheets)) {
+                $table = $worksheets[0]->children($ssNs)->Table;
+                if ($table) {
+                    foreach ($table->children($ssNs)->Row as $rowNode) {
+                        $cells = [];
+                        $col = 0;
+                        foreach ($rowNode->children($ssNs)->Cell as $cellNode) {
+                            $attrs = $cellNode->attributes($ssNs);
+                            if (isset($attrs['Index'])) {
+                                $col = ((int)$attrs['Index']) - 1;
+                            }
+                            $dataNode = $cellNode->children($ssNs)->Data;
+                            $cells[$col] = trim((string)$dataNode);
+                            $col++;
+                        }
+                        if (!empty($cells)) {
+                            $maxCol = max(array_keys($cells));
+                            $fullRow = [];
+                            for ($c = 0; $c <= $maxCol; $c++) {
+                                $fullRow[$c] = $cells[$c] ?? '';
+                            }
+                            if (!empty(array_filter($fullRow, fn($v) => trim($v) !== ''))) {
+                                $rowsData[] = $fullRow;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // 3. Fallback: Check if HTML Excel (.xls HTML table)
     if (empty($rowsData) && stripos($fileContent, '<table') !== false) {
         $dom = new DOMDocument();
         libxml_use_internal_errors(true);
@@ -1533,27 +1804,49 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
         libxml_clear_errors();
 
         $tables = $dom->getElementsByTagName('table');
-        if ($tables->length > 0) {
-            $table = $tables->item(0);
+        $fallbackRows = [];
+        for ($t = 0; $t < $tables->length; $t++) {
+            $tableRows = [];
+            $table = $tables->item($t);
             $trNodes = $table->getElementsByTagName('tr');
             foreach ($trNodes as $tr) {
                 $cells = [];
                 foreach ($tr->childNodes as $child) {
                     if (in_array(strtolower($child->nodeName), ['td', 'th'])) {
-                        $cells[] = trim($child->textContent);
+                        $cells[] = trim(preg_replace('/\s+/', ' ', $child->textContent));
                     }
                 }
                 if (!empty($cells) && !empty(array_filter($cells, fn($v) => trim($v) !== ''))) {
-                    $rowsData[] = $cells;
+                    $tableRows[] = $cells;
+                }
+            }
+            if (empty($tableRows)) {
+                continue;
+            }
+            if (empty($fallbackRows)) {
+                $fallbackRows = $tableRows;
+            }
+            foreach ($tableRows as $candidateRow) {
+                $normCells = array_map(function ($c) {
+                    return strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$c));
+                }, $candidateRow);
+                if (in_array('customercompanyname', $normCells) || in_array('companyownername', $normCells) || in_array('firmname', $normCells)) {
+                    $rowsData = $tableRows;
+                    break 2;
                 }
             }
         }
+        if (empty($rowsData) && !empty($fallbackRows)) {
+            $rowsData = $fallbackRows;
+        }
     }
 
-    // 3. Fallback: CSV / TSV
-    if (empty($rowsData)) {
+    // 4. Fallback: CSV / TSV
+    $looksLikeMarkup = stripos($fileContent, '<html') !== false || stripos($fileContent, '<?xml') !== false || stripos($fileContent, '<Workbook') !== false;
+    $looksLikeBinary = strncmp($fileContent, "\xD0\xCF\x11\xE0", 4) === 0 || strncmp($fileContent, 'PK', 2) === 0;
+    if (empty($rowsData) && !$looksLikeMarkup && !$looksLikeBinary) {
         if (($handle = fopen($fileTmp, 'r')) !== false) {
-            while (($data = fgetcsv($handle, 4000, ",")) !== false) {
+            while (($data = fgetcsv($handle, 0, ",")) !== false) {
                 if (!empty(array_filter($data, fn($v) => trim($v) !== ''))) {
                     $rowsData[] = array_map('trim', $data);
                 }
@@ -1563,6 +1856,10 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
     }
 
     if (empty($rowsData)) {
+        if ($looksLikeBinary && strncmp($fileContent, "\xD0\xCF\x11\xE0", 4) === 0) {
+            echo json_encode(['status' => false, 'message' => 'This .xls file uses the older Excel binary format. Open it in Excel, use Save As, choose Excel Workbook (.xlsx) or CSV, and import that file.']);
+            exit;
+        }
         echo json_encode(['status' => false, 'message' => 'Could not read any rows from the file. Please ensure it is a valid format (.xlsx, .xls, .csv).']);
         exit;
     }
@@ -1577,28 +1874,30 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
             return strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$c));
         }, $r);
 
-        // Check if this row contains 'firmname', 'customername', 'personname', or 'firm'
-        $hasFirm = in_array('firmname', $normCells) || in_array('firm', $normCells) || in_array('customername', $normCells);
-        $hasPerson = in_array('personname', $normCells) || in_array('person', $normCells) || in_array('contactperson', $normCells);
+        // Check if this row contains 'customercompanyname', 'firmname', 'customername', 'personname', or 'firm'
+        $hasFirm = in_array('customercompanyname', $normCells) || in_array('firmname', $normCells) || in_array('firm', $normCells) || in_array('customername', $normCells);
+        $hasPerson = in_array('companyownername', $normCells) || in_array('personnamecompanyownername', $normCells) || in_array('personname', $normCells) || in_array('person', $normCells) || in_array('contactperson', $normCells);
         $hasMobile = in_array('mobileno', $normCells) || in_array('mobile', $normCells) || in_array('phone', $normCells);
-        $hasCustType = in_array('customertype', $normCells);
 
-        if ($hasFirm || ($hasPerson && $hasMobile) || ($hasCustType && $hasMobile)) {
+        if ($hasFirm || ($hasPerson && $hasMobile)) {
             $headerRowIdx = $idx;
             foreach ($r as $cIdx => $cellText) {
                 $cleaned = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', (string)$cellText));
-                if (str_contains($cleaned, 'customertype')) $colMap['customer_type'] = $cIdx;
-                elseif (str_contains($cleaned, 'companytype')) $colMap['company_type'] = $cIdx;
-                elseif (str_contains($cleaned, 'salesperson') || str_contains($cleaned, 'salesofficer') || str_contains($cleaned, 'salesexecutive')) $colMap['sales_person'] = $cIdx;
-                elseif (str_contains($cleaned, 'firmname') || $cleaned === 'firm' || str_contains($cleaned, 'customername')) $colMap['firm_name'] = $cIdx;
-                elseif (str_contains($cleaned, 'personname') || $cleaned === 'person' || str_contains($cleaned, 'contactperson')) $colMap['person_name'] = $cIdx;
+                if (str_contains($cleaned, 'salesperson') || str_contains($cleaned, 'salesofficer') || str_contains($cleaned, 'salesexecutive')) $colMap['sales_person'] = $cIdx;
+                elseif (str_contains($cleaned, 'companyestablishdate') || str_contains($cleaned, 'establishdate')) $colMap['company_establish_date'] = $cIdx;
+                elseif (str_contains($cleaned, 'ownersdob') || $cleaned === 'ownerdob' || $cleaned === 'dob') $colMap['owner_dob'] = $cIdx;
+                elseif (str_contains($cleaned, 'marriageanniversary') || str_contains($cleaned, 'anniversary')) $colMap['marriage_anniversary_date'] = $cIdx;
+                elseif (str_contains($cleaned, 'contactphoneno') || str_contains($cleaned, 'contactphone') || $cleaned === 'contactno') $colMap['contact_phone_no'] = $cIdx;
+                elseif (str_contains($cleaned, 'contactpersonname') || str_contains($cleaned, 'contactperson')) $colMap['contact_person_name'] = $cIdx;
+                elseif (str_contains($cleaned, 'customercompanyname') || str_contains($cleaned, 'firmname') || $cleaned === 'firm' || str_contains($cleaned, 'customername')) $colMap['firm_name'] = $cIdx;
+                elseif (str_contains($cleaned, 'personname') || str_contains($cleaned, 'companyownername') || $cleaned === 'person') $colMap['person_name'] = $cIdx;
                 elseif (str_contains($cleaned, 'turnoveryear')) $colMap['turnover_year'] = $cIdx;
                 elseif (str_contains($cleaned, 'turnover')) $colMap['turnover'] = $cIdx;
                 elseif ($cleaned === 'email' || str_contains($cleaned, 'emailaddress')) $colMap['email'] = $cIdx;
                 elseif (str_contains($cleaned, 'ccemail')) $colMap['cc_email'] = $cIdx;
                 elseif (str_contains($cleaned, 'pannumber') || str_contains($cleaned, 'panno') || $cleaned === 'pan') $colMap['pan_no'] = $cIdx;
                 elseif (str_contains($cleaned, 'whatsapp')) $colMap['whatsapp_no'] = $cIdx;
-                elseif (str_contains($cleaned, 'mobileno') || str_contains($cleaned, 'mobile') || str_contains($cleaned, 'phone') || str_contains($cleaned, 'contactno')) $colMap['mobile_no'] = $cIdx;
+                elseif (str_contains($cleaned, 'mobileno') || str_contains($cleaned, 'mobile') || str_contains($cleaned, 'phone')) $colMap['mobile_no'] = $cIdx;
                 elseif (str_contains($cleaned, 'shipping')) $colMap['shipping_address'] = $cIdx;
                 elseif (str_contains($cleaned, 'billing')) $colMap['billing_address'] = $cIdx;
                 elseif (str_contains($cleaned, 'address2') || str_contains($cleaned, 'addressline2')) $colMap['address_2'] = $cIdx;
@@ -1606,14 +1905,11 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                 elseif ($cleaned === 'country') $colMap['country'] = $cIdx;
                 elseif ($cleaned === 'state') $colMap['state'] = $cIdx;
                 elseif ($cleaned === 'city') $colMap['city'] = $cIdx;
-                elseif ($cleaned === 'route') $colMap['route'] = $cIdx;
                 elseif (str_contains($cleaned, 'zone')) $colMap['zone'] = $cIdx;
                 elseif (str_contains($cleaned, 'bookingpincode') || str_contains($cleaned, 'pincode') || $cleaned === 'pin') $colMap['pincode'] = $cIdx;
-                elseif (str_contains($cleaned, 'bookingplace') || str_contains($cleaned, 'bookingcity') || $cleaned === 'place') $colMap['booking_place'] = $cIdx;
                 elseif (str_contains($cleaned, 'gst')) $colMap['gst_no'] = $cIdx;
                 elseif (str_contains($cleaned, 'cashdiscount')) $colMap['cash_discount'] = $cIdx;
                 elseif (str_contains($cleaned, 'additionaldiscount')) $colMap['additional_discount'] = $cIdx;
-                elseif (str_contains($cleaned, 'industrytype') || str_contains($cleaned, 'typeofindustry')) $colMap['industry_type'] = $cIdx;
                 elseif (str_contains($cleaned, 'transporterdetail') || str_contains($cleaned, 'transporter')) $colMap['transporter_detail'] = $cIdx;
                 elseif (str_contains($cleaned, 'transportby') || str_contains($cleaned, 'transport')) $colMap['transport_by'] = $cIdx;
                 elseif (str_contains($cleaned, 'latitude') || $cleaned === 'lat') $colMap['latitude'] = $cIdx;
@@ -1622,35 +1918,19 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                 elseif (str_contains($cleaned, 'openingbalance') || str_contains($cleaned, 'openingbal')) $colMap['opening_balance'] = $cIdx;
                 elseif (str_contains($cleaned, 'balancetype') || $cleaned === 'type') $colMap['balance_type'] = $cIdx;
                 elseif (str_contains($cleaned, 'clientcode')) $colMap['client_code'] = $cIdx;
+                elseif ($cleaned === 'category' || str_contains($cleaned, 'category')) $colMap['category'] = $cIdx;
+                elseif ($cleaned === 'remark' || str_contains($cleaned, 'remark')) $colMap['remark'] = $cIdx;
+                elseif (str_contains($cleaned, 'channelpartner')) $colMap['is_channel_partner'] = $cIdx;
             }
             break;
         }
     }
     if ($headerRowIdx === -1 || (!isset($colMap['firm_name']) && !isset($colMap['person_name']))) {
-        echo json_encode(['status' => false, 'message' => 'Invalid Excel structure! Table header with "Firm Name" or "Person Name" could not be found.']);
+        echo json_encode(['status' => false, 'message' => 'Invalid Excel structure! Table header with "Customer Company Name" or "Company Owner Name" could not be found.']);
         exit;
     }
 
     // Load Lookup Dictionaries
-    $cTypes = db_rows("SELECT id, name FROM customer_type WHERE status = 1");
-    $cTypeMap = [];
-    foreach ($cTypes as $ct) {
-        $cTypeMap[strtolower(trim($ct['name']))] = (int)$ct['id'];
-    }
-    $defCustTypeId = !empty($cTypes) ? (int)$cTypes[0]['id'] : 1;
-
-    $compTypes = db_rows("SELECT id, name FROM company_type WHERE status = 1");
-    $compTypeMap = [];
-    foreach ($compTypes as $cpt) {
-        $compTypeMap[strtolower(trim($cpt['name']))] = (int)$cpt['id'];
-    }
-
-    $industryTypes = db_rows("SELECT id, name FROM industry_type WHERE status = 1");
-    $industryTypeMap = [];
-    foreach ($industryTypes as $it) {
-        $industryTypeMap[strtolower(trim($it['name']))] = (int)$it['id'];
-    }
-
     // Load active users with designation 'Sales Person' (matching customer form logic)
     $users = db_rows("SELECT u.id, u.name 
                       FROM users u 
@@ -1699,6 +1979,24 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
         $countryMap[strtolower(trim($c['name']))] = (int)$c['id'];
     }
 
+    $categories = db_rows("SELECT id, name FROM category WHERE status = 1");
+    $categoryMap = [];
+    foreach ($categories as $cat) {
+        $categoryMap[strtolower(trim($cat['name']))] = (int)$cat['id'];
+    }
+
+    $parseImportDate = function ($val) {
+        $val = trim((string)$val);
+        if ($val === '') {
+            return '';
+        }
+        if (is_numeric($val) && (float)$val > 20000 && (float)$val < 80000) {
+            $unix = ((int)$val - 25569) * 86400;
+            return gmdate('Y-m-d', $unix);
+        }
+        return formatDate($val, 'Y-m-d') ?: false;
+    };
+
     // Fetch existing customers to avoid duplicate insertions by client_code or GST
     $existingCusts = db_rows("SELECT id, client_code, gst_no, mobile_no, firm_name FROM customer");
     $existingByCode = [];
@@ -1740,19 +2038,14 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
             $address      = isset($colMap['address']) ? $cleanField($row[$colMap['address']] ?? '') : '';
             $billingAddr  = isset($colMap['billing_address']) ? $cleanField($row[$colMap['billing_address']] ?? '') : ($address ?: '');
             $shippingAddr = isset($colMap['shipping_address']) ? $cleanField($row[$colMap['shipping_address']] ?? '') : ($address ?: '');
-            $cTypeStr     = isset($colMap['customer_type']) ? strtolower($cleanField($row[$colMap['customer_type']] ?? '')) : '';
-            $compTypeStr  = isset($colMap['company_type']) ? strtolower($cleanField($row[$colMap['company_type']] ?? '')) : '';
             $salesStr     = isset($colMap['sales_person']) ? strtolower($cleanField($row[$colMap['sales_person']] ?? '')) : '';
             $countryStr   = isset($colMap['country']) ? strtolower($cleanField($row[$colMap['country']] ?? '')) : '';
             $stateStr     = isset($colMap['state']) ? strtolower($cleanField($row[$colMap['state']] ?? '')) : '';
             $cityStr      = isset($colMap['city']) ? strtolower($cleanField($row[$colMap['city']] ?? '')) : '';
-            $routeStr     = isset($colMap['route']) ? $cleanField($row[$colMap['route']] ?? '') : '';
             $zoneStr      = isset($colMap['zone']) ? strtolower($cleanField($row[$colMap['zone']] ?? '')) : '';
-            $bookingPlace = isset($colMap['booking_place']) ? $cleanField($row[$colMap['booking_place']] ?? '') : '';
             $pincode      = isset($colMap['pincode']) ? $cleanField($row[$colMap['pincode']] ?? '') : '';
             $panNo        = isset($colMap['pan_no']) ? strtoupper($cleanField($row[$colMap['pan_no']] ?? '')) : '';
             $whatsappNo   = isset($colMap['whatsapp_no']) ? $cleanField($row[$colMap['whatsapp_no']] ?? '') : '';
-            $industryStr  = isset($colMap['industry_type']) ? strtolower($cleanField($row[$colMap['industry_type']] ?? '')) : '';
             $purchasing   = isset($colMap['purchasing_from']) ? $cleanField($row[$colMap['purchasing_from']] ?? '') : '';
             $address2     = isset($colMap['address_2']) ? $cleanField($row[$colMap['address_2']] ?? '') : '';
             $balanceType  = isset($colMap['balance_type']) ? $cleanField($row[$colMap['balance_type']] ?? '') : '';
@@ -1763,27 +2056,25 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
             $cashDisc     = isset($colMap['cash_discount']) ? (float)str_replace(['%', ','], '', $cleanField($row[$colMap['cash_discount']] ?? '0')) : 0.0;
             $addDisc      = isset($colMap['additional_discount']) ? (float)str_replace(['%', ','], '', $cleanField($row[$colMap['additional_discount']] ?? '0')) : 0.0;
             $openBal      = isset($colMap['opening_balance']) ? (float)str_replace([',', ' '], '', $cleanField($row[$colMap['opening_balance']] ?? '0')) : 0.0;
+            $establishRaw = isset($colMap['company_establish_date']) ? $cleanField($row[$colMap['company_establish_date']] ?? '') : '';
+            $ownerDobRaw  = isset($colMap['owner_dob']) ? $cleanField($row[$colMap['owner_dob']] ?? '') : '';
+            $anniversaryRaw = isset($colMap['marriage_anniversary_date']) ? $cleanField($row[$colMap['marriage_anniversary_date']] ?? '') : '';
+            $categoryStr  = isset($colMap['category']) ? strtolower($cleanField($row[$colMap['category']] ?? '')) : '';
+            $remark       = isset($colMap['remark']) ? $cleanField($row[$colMap['remark']] ?? '') : '';
+            $channelPartnerRaw = isset($colMap['is_channel_partner']) ? strtolower($cleanField($row[$colMap['is_channel_partner']] ?? '')) : '';
+            $contactPhone = isset($colMap['contact_phone_no']) ? $cleanField($row[$colMap['contact_phone_no']] ?? '') : '';
+            $contactPerson = isset($colMap['contact_person_name']) ? $cleanField($row[$colMap['contact_person_name']] ?? '') : '';
 
             // -------------------------------------------------------------
-            // Strict Validation of the 6 Required Fields:
-            // 1. Customer Type (must exist in customer_type table)
-            // 2. Sales Person (must exist in users table)
-            // 3. Firm Name (required)
-            // 4. Person Name (required)
-            // 5. Mobile No (required)
-            // 6. Email (required & valid email format)
+            // Strict Validation of the 5 Required Fields:
+            // 1. Sales Person (must exist in users table)
+            // 2. Customer Company Name (required)
+            // 3. Company Owner Name (required)
+            // 4. Mobile No (required)
+            // 5. Email (required & valid email format)
             // -------------------------------------------------------------
 
-            // 1. Customer Type
-            if ($cTypeStr === '' || !isset($cTypeMap[$cTypeStr])) {
-                $rawCustType = isset($colMap['customer_type']) ? ($row[$colMap['customer_type']] ?? '') : '';
-                $errors[] = "Row #" . ($i + 1) . ": Customer Type '" . htmlspecialchars($rawCustType) . "' does not exist in master records. Row skipped.";
-                $skippedCount++;
-                continue;
-            }
-            $cTypeId = (int)$cTypeMap[$cTypeStr];
-
-            // 2. Sales Person (must exist in users table with 'Sales Person' designation)
+            // 1. Sales Person (must exist in users table with 'Sales Person' designation)
             if ($salesStr === '' || !isset($userMap[$salesStr])) {
                 $rawSalesPerson = isset($colMap['sales_person']) ? ($row[$colMap['sales_person']] ?? '') : '';
                 $errors[] = "Row #" . ($i + 1) . ": Sales Person '" . htmlspecialchars($rawSalesPerson) . "' does not exist or does not have 'Sales Person' designation. Row skipped.";
@@ -1792,28 +2083,28 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
             }
             $salesId = (int)$userMap[$salesStr];
 
-            // 3. Firm Name
+            // 2. Customer Company Name
             if ($firmName === '') {
-                $errors[] = "Row #" . ($i + 1) . ": Firm Name is required. Row skipped.";
+                $errors[] = "Row #" . ($i + 1) . ": Customer Company Name is required. Row skipped.";
                 $skippedCount++;
                 continue;
             }
 
-            // 4. Person Name
+            // 3. Company Owner Name
             if ($personName === '') {
-                $errors[] = "Row #" . ($i + 1) . ": Person Name is required. Row skipped.";
+                $errors[] = "Row #" . ($i + 1) . ": Company Owner Name is required. Row skipped.";
                 $skippedCount++;
                 continue;
             }
 
-            // 5. Mobile No
+            // 4. Mobile No
             if ($mobileNo === '') {
                 $errors[] = "Row #" . ($i + 1) . ": Mobile No is required. Row skipped.";
                 $skippedCount++;
                 continue;
             }
 
-            // 6. Email (required and must be valid format)
+            // 5. Email (required and must be valid format)
             if ($email === '') {
                 $errors[] = "Row #" . ($i + 1) . ": Email is required. Row skipped.";
                 $skippedCount++;
@@ -1824,26 +2115,54 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                 continue;
             }
 
-            // Generate Client Code if blank
-            if ($clientCode === '') {
-                $clientCode = 'CC-' . strtoupper(substr(md5($firmName . microtime()), 0, 6));
+            $establishDate = $parseImportDate($establishRaw);
+            $ownerDob = $parseImportDate($ownerDobRaw);
+            $anniversaryDate = $parseImportDate($anniversaryRaw);
+            if ($establishRaw !== '' && ($establishDate === false || $establishDate === '')) {
+                $errors[] = "Row #" . ($i + 1) . ": Company Establish Date must be DD-MM-YYYY. Row skipped.";
+                $skippedCount++;
+                continue;
+            }
+            if ($ownerDobRaw !== '' && ($ownerDob === false || $ownerDob === '')) {
+                $errors[] = "Row #" . ($i + 1) . ": Owner's DOB must be DD-MM-YYYY. Row skipped.";
+                $skippedCount++;
+                continue;
+            }
+            if ($anniversaryRaw !== '' && ($anniversaryDate === false || $anniversaryDate === '')) {
+                $errors[] = "Row #" . ($i + 1) . ": Date of Marriage Anniversary must be DD-MM-YYYY. Row skipped.";
+                $skippedCount++;
+                continue;
+            }
+            $today = date('Y-m-d');
+            if (($establishDate !== '' && $establishDate > $today) || ($ownerDob !== '' && $ownerDob > $today) || ($anniversaryDate !== '' && $anniversaryDate > $today)) {
+                $errors[] = "Row #" . ($i + 1) . ": Dates cannot be in the future. Row skipped.";
+                $skippedCount++;
+                continue;
             }
 
             // Other dropdown fields: If found in master tables then store ID, otherwise 0
-            $compTypeId     = isset($compTypeMap[$compTypeStr]) ? (int)$compTypeMap[$compTypeStr] : 0;
-            $industryTypeId = isset($industryTypeMap[$industryStr]) ? (int)$industryTypeMap[$industryStr] : 0;
             $countryId      = isset($countryMap[$countryStr]) ? (int)$countryMap[$countryStr] : 0;
             $stateId        = isset($stateMap[$stateStr]) ? (int)$stateMap[$stateStr] : 0;
             $cityId         = isset($cityMap[$cityStr]) ? (int)$cityMap[$cityStr] : 0;
             $zoneId         = isset($zoneMap[$zoneStr]) ? (int)$zoneMap[$zoneStr] : 0;
+            $categoryId     = isset($categoryMap[$categoryStr]) ? (int)$categoryMap[$categoryStr] : 0;
+            $isChannelPartner = in_array($channelPartnerRaw, ['1', 'yes', 'y', 'true'], true) ? 1 : 0;
 
-            // If booking place empty, fallback to city
-            if ($bookingPlace === '' && $cityStr !== '') {
-                $bookingPlace = ucwords($cityStr);
+            // Generate Client Code if blank
+            if ($clientCode === '') {
+                $generated = generate_client_code($stateId > 0 ? $stateId : $stateStr);
+                $clientCode = $generated['client_code'] ?? ('CC-' . strtoupper(substr(md5($firmName . microtime()), 0, 6)));
             }
 
             // Shipping Address JSON
             $shipJson = !empty($shippingAddr) ? json_encode([$shippingAddr], JSON_UNESCAPED_UNICODE) : '';
+            $contactJson = '';
+            if ($contactPhone !== '' || $contactPerson !== '') {
+                $contactJson = json_encode([[
+                    'phone_no'       => $contactPhone,
+                    'contact_person' => $contactPerson
+                ]], JSON_UNESCAPED_UNICODE);
+            }
 
             // Check if customer already exists by client_code or gst_no
             $existingId = 0;
@@ -1873,21 +2192,25 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
             $lngEsc = db_escape($longitude);
             $bAddrEsc = db_escape($billingAddr);
             $sAddrJsonEsc = db_escape($shipJson);
-            $routeEsc = db_escape($routeStr);
-            $bPlaceEsc = db_escape($bookingPlace);
             $pinEsc = db_escape($pincode);
             $panEsc = db_escape($panNo);
             $waEsc = db_escape($whatsappNo);
             $purchasingEsc = db_escape($purchasing);
+            $remarkEsc = db_escape($remark);
+            $contactJsonEsc = db_escape($contactJson);
+            $establishDateSql = $establishDate !== '' ? "'" . db_escape($establishDate) . "'" : 'NULL';
+            $ownerDobSql = $ownerDob !== '' ? "'" . db_escape($ownerDob) . "'" : 'NULL';
+            $anniversarySql = $anniversaryDate !== '' ? "'" . db_escape($anniversaryDate) . "'" : 'NULL';
 
             if ($existingId > 0) {
                 // Update existing customer record
                 $upSql = "UPDATE customer SET
-                            customer_type_id = $cTypeId,
-                            company_type_id = $compTypeId,
                             sales_officer_id = $salesId,
                             firm_name = '$firmEsc',
+                            company_establish_date = $establishDateSql,
                             person_name = '$personEsc',
+                            owner_dob = $ownerDobSql,
+                            marriage_anniversary_date = $anniversarySql,
                             gst_no = '$gstEsc',
                             mobile_no = '$mobileEsc',
                             email = '$emailEsc',
@@ -1898,12 +2221,14 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                             address_line_2 = '$addr2Esc',
                             billing_address = '$bAddrEsc',
                             shipping_address = '$sAddrJsonEsc',
+                            contact_detail = '$contactJsonEsc',
+                            category_id = $categoryId,
+                            remark = '$remarkEsc',
+                            is_channel_partner = $isChannelPartner,
                             country_id = $countryId,
                             state_id = $stateId,
                             city_id = $cityId,
-                            route_id = '$routeEsc',
                             zone_id = $zoneId,
-                            booking_place = '$bPlaceEsc',
                             pincode = '$pinEsc',
                             transport_by_id = $transportById,
                             transporter_detail_id = $transDetailId,
@@ -1912,7 +2237,6 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                             latitude = '$latEsc',
                             longitude = '$lngEsc',
                             whatsapp_no = '$waEsc',
-                            industry_type_id = $industryTypeId,
                             purchasing_from = '$purchasingEsc',
                             cash_discount = $cashDisc,
                             additional_discount = $addDisc,
@@ -1927,18 +2251,20 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
             } else {
                 // Insert new customer record
                 $insSql = "INSERT INTO customer (
-                            customer_type_id, company_type_id, sales_officer_id, firm_name, person_name, client_code,
-                            gst_no, mobile_no, email, cc_email, turnover, turnover_year, address, address_line_2, billing_address, shipping_address,
-                            country_id, state_id, city_id, route_id, zone_id, booking_place, pincode,
+                            sales_officer_id, firm_name, company_establish_date, person_name, owner_dob, marriage_anniversary_date, client_code,
+                            gst_no, mobile_no, email, cc_email, turnover, turnover_year, address, address_line_2, billing_address, shipping_address, contact_detail,
+                            category_id, remark, is_channel_partner,
+                            country_id, state_id, city_id, zone_id, pincode,
                             transport_by_id, transporter_detail_id, balance_type,
-                            pan_no, latitude, longitude, whatsapp_no, industry_type_id, purchasing_from, cash_discount, additional_discount, opening_balance,
+                            pan_no, latitude, longitude, whatsapp_no, purchasing_from, cash_discount, additional_discount, opening_balance,
                             status, created_by, updated_by, created_at, updated_at
                            ) VALUES (
-                            $cTypeId, $compTypeId, $salesId, '$firmEsc', '$personEsc', '$codeEsc',
-                            '$gstEsc', '$mobileEsc', '$emailEsc', '$ccEmailEsc', '$turnoverEsc', '$turnoverYrEsc', '$addrEsc', '$addr2Esc', '$bAddrEsc', '$sAddrJsonEsc',
-                            $countryId, $stateId, $cityId, '$routeEsc', $zoneId, '$bPlaceEsc', '$pinEsc',
+                            $salesId, '$firmEsc', $establishDateSql, '$personEsc', $ownerDobSql, $anniversarySql, '$codeEsc',
+                            '$gstEsc', '$mobileEsc', '$emailEsc', '$ccEmailEsc', '$turnoverEsc', '$turnoverYrEsc', '$addrEsc', '$addr2Esc', '$bAddrEsc', '$sAddrJsonEsc', '$contactJsonEsc',
+                            $categoryId, '$remarkEsc', $isChannelPartner,
+                            $countryId, $stateId, $cityId, $zoneId, '$pinEsc',
                             $transportById, $transDetailId, '$balTypeEsc',
-                            '$panEsc', '$latEsc', '$lngEsc', '$waEsc', $industryTypeId, '$purchasingEsc', $cashDisc, $addDisc, $openBal,
+                            '$panEsc', '$latEsc', '$lngEsc', '$waEsc', '$purchasingEsc', $cashDisc, $addDisc, $openBal,
                             1, $currentUserId, $currentUserId, NOW(), NOW()
                            )";
                 if (!mysqli_query($conn, $insSql)) {
@@ -2370,7 +2696,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_excel') {
                         <th class="col-header" style="width: 110px; text-align: left;">Quotation No.</th>
                         <th class="col-header" style="width: 110px; text-align: right;">Quotation Date</th>
                         <th class="col-header" style="width: 130px; text-align: left;">Status</th>
-                        <th class="col-header" style="width: 220px; text-align: left;">Person Name</th>
+                        <th class="col-header" style="width: 220px; text-align: left;">Company Owner Name</th>
                         <th class="col-header" style="width: 100px; text-align: left;">Client Code</th>
                         <th class="col-header" style="width: 130px; text-align: right;">Company Mobile No</th>
                         <th class="col-header" style="width: 160px; text-align: left;">Sales Person Name</th>
@@ -3834,7 +4160,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'print_data') {
                         <th class="col-header" style="width: 95px; text-align: left;">Quotation No.</th>
                         <th class="col-header" style="width: 95px; text-align: right;">Quotation Date</th>
                         <th class="col-header" style="width: 115px; text-align: left;">Status</th>
-                        <th class="col-header" style="text-align: left;">Person Name</th>
+                        <th class="col-header" style="text-align: left;">Company Owner Name</th>
                         <th class="col-header" style="width: 90px; text-align: left;">Client Code</th>
                         <th class="col-header" style="width: 110px; text-align: right;">Company Mobile No</th>
                         <th class="col-header" style="text-align: left; width: 140px;">Sales Person Name</th>

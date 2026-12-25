@@ -86,7 +86,7 @@ if (!empty($complain['complain_category_id'])) {
 $customers = [];
 if (!empty($complain['customer_type_id'])) {
     $ctId = (int)$complain['customer_type_id'];
-    $customers = db_rows("SELECT id, firm_name, person_name FROM customer WHERE customer_type_id = $ctId AND status = 1 ORDER BY firm_name ASC");
+    $customers = db_rows("SELECT id, firm_name, person_name FROM customer WHERE COALESCE(customer_type_id, 0) IN (0, $ctId) AND status = 1 ORDER BY firm_name ASC");
 }
 
 $cities = [];

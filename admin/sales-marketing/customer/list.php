@@ -12,23 +12,21 @@ $showAdd = hasPermission('customer', 'adds');
 $breadcrumbType = 'list';
 $addType = 'redirect';
 $addUrl = SITE_URL . 'customer/add';
-$fields = 'firm_name:Firm Name, person_name:Person Name, mobile_no:Mobile No, email:Email, client_code:Client Code, booking_place:Booking Place, pincode:Pincode';
+$fields = 'firm_name:Customer Company Name, person_name:Company Owner Name, mobile_no:Mobile No, email:Email, client_code:Client Code, pincode:Pincode';
 $module = 'customer';
 include BASE_PATH . '/component/breadcrumb.php';
 
 $ajaxUrl = SITE_URL . 'admin/sales-marketing/customer/ajax.php';
 $tableHeaders = [
     'No.',
-    'Customer Type',
     'Sales Person',
     'Client Code',
-    'Firm Name',
-    'Person Name',
+    'Customer Company Name',
+    'Company Owner Name',
     'Gst Number',
     'Phone',
     'State',
     'City',
-    'Route',
     'Pincode',
     'Turnover',
     'Turnover Year',
