@@ -1,0 +1,36 @@
+/* Sansation — self-hosted. Every UI weight uses the real bold cut. */
+@font-face {
+  font-family: 'Sansation';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(sansation-700.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Sansation';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(sansation-700.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Sansation';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(sansation-700.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Sansation';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(sansation-700.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Sansation';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(sansation-700.woff2) format('woff2');
+}

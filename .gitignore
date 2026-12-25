@@ -1,0 +1,13 @@
+# Uploads directory
+/uploads/
+uploads/
+
+# VS Code settings
+.vscode/
+.vscode/*
+settings.json
+
+# Private settings and database dumps
+/conn/config.php
+/*.sql
+*.log

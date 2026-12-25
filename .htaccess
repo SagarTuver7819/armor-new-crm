@@ -1,0 +1,152 @@
+RewriteEngine On
+
+# Never serve private files
+RewriteRule (^|/)\.git - [F,L]
+RewriteRule \.(sql|md|log|sh|tgz|zip)$ - [F,L,NC]
+RewriteRule ^(conn|database|include)/ - [F,L,NC]
+RewriteRule ^check_quotation_schema\.php$ - [F,L,NC]
+
+# Allow Authorization Header for Bearer Token
+SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+
+# API Routes
+RewriteRule ^api/v1/([^/]+)(\.php)?/?$ api/app.php?action=$1 [L,QSA]
+
+# Login
+RewriteRule ^login/?$ login.php [L,QSA]
+
+# Logout
+RewriteRule ^logout/?$ logout.php [L,QSA]
+
+# Master Route
+RewriteRule ^category/?$ admin/master/category/list.php [L]
+RewriteRule ^sub-category/?$ admin/master/sub-category/list.php [L]
+RewriteRule ^department/?$ admin/master/department/list.php [L]
+RewriteRule ^designation/?$ admin/master/designation/list.php [L]
+RewriteRule ^tax/?$ admin/master/tax/list.php [L]
+RewriteRule ^variant/?$ admin/master/variant/list.php [L]
+RewriteRule ^unit/?$ admin/master/unit/list.php [L]
+RewriteRule ^product/?$ admin/master/product/list.php [L]
+RewriteRule ^product/add/?$ admin/master/product/form.php [L]
+RewriteRule ^product/edit/([^/]+)/?$ admin/master/product/form.php?id=$1 [L]
+RewriteRule ^followup-reason/?$ admin/master/followup-reason/list.php [L]
+RewriteRule ^followup-through/?$ admin/master/followup-through/list.php [L]
+RewriteRule ^followup-status/?$ admin/master/followup-status/list.php [L]
+RewriteRule ^industry-type/?$ admin/master/industry-type/list.php [L]
+RewriteRule ^company-type/?$ admin/master/company-type/list.php [L]
+RewriteRule ^customer-type/?$ admin/master/customer-type/list.php [L]
+RewriteRule ^brand/?$ admin/master/brand/list.php [L]
+RewriteRule ^organisation-chart/?$ admin/master/organisation-chart/list.php [L]
+RewriteRule ^payment-type/?$ admin/master/payment-type/list.php [L]
+
+# Sub Master
+RewriteRule ^country/?$ admin/submaster/country/list.php [L]
+RewriteRule ^state/?$ admin/submaster/state/list.php [L]
+RewriteRule ^city/?$ admin/submaster/city/list.php [L]
+RewriteRule ^expense-category/?$ admin/submaster/expense-category/list.php [L]
+RewriteRule ^expense-sub-category/?$ admin/submaster/expense-sub-category/list.php [L]
+RewriteRule ^leave-type/?$ admin/submaster/leave-type/list.php [L]
+RewriteRule ^complain-category/?$ admin/submaster/complain-category/list.php [L]
+RewriteRule ^complain-sub-category/?$ admin/submaster/complain-sub-category/list.php [L]
+RewriteRule ^source-of-inquiry/?$ admin/submaster/source-of-inquiry/list.php [L]
+RewriteRule ^transport-by/?$ admin/submaster/transport-by/list.php [L]
+RewriteRule ^transporter-detail/?$ admin/submaster/transporter-detail/list.php [L]
+RewriteRule ^dispatch-order-status/?$ admin/submaster/dispatch-order-status/list.php [L]
+RewriteRule ^visit-purpose/?$ admin/submaster/visit-purpose/list.php [L]
+RewriteRule ^terms-condition/?$ admin/submaster/terms-condition/list.php [L]
+RewriteRule ^zone/?$ admin/submaster/zone/list.php [L]
+
+# Utility
+RewriteRule ^news/?$ admin/utility/news/list.php [L,QSA]
+RewriteRule ^banner/?$ admin/utility/banner/list.php [L,QSA]
+RewriteRule ^banner/add/?$ admin/utility/banner/form.php [L,QSA]
+RewriteRule ^banner/edit/([^/]+)/?$ admin/utility/banner/form.php?id=$1 [L,QSA]
+RewriteRule ^document-type/?$ admin/utility/document-type/list.php [L]
+RewriteRule ^document-list/?$ admin/utility/document-list/list.php [L,QSA]
+RewriteRule ^document-list/add/?$ admin/utility/document-list/form.php [L,QSA]
+RewriteRule ^document-list/edit/([^/]+)/?$ admin/utility/document-list/form.php?id=$1 [L,QSA]
+
+# HR
+RewriteRule ^leave-request/?$ admin/hr/leave-request/list.php [L,QSA]
+RewriteRule ^leave-request/add/?$ admin/hr/leave-request/form.php [L,QSA]
+RewriteRule ^leave-request/edit/([^/]+)/?$ admin/hr/leave-request/form.php?id=$1 [L,QSA]
+RewriteRule ^manage-expense/?$ admin/hr/manage-expense/list.php [L,QSA]
+RewriteRule ^manage-expense/add/?$ admin/hr/manage-expense/form.php [L,QSA]
+RewriteRule ^manage-expense/edit/([^/]+)/?$ admin/hr/manage-expense/form.php?id=$1 [L,QSA]
+RewriteRule ^todays-followup/?$ admin/hr/todays-followup/list.php [L,QSA]
+RewriteRule ^future-followup/?$ admin/hr/future-followup/list.php [L,QSA]
+
+# Module
+RewriteRule ^module/?$ admin/setting/module/list.php [L]
+
+# Company
+RewriteRule ^company/?$ admin/setting/company/list.php [L,QSA]
+RewriteRule ^company/add/?$ admin/setting/company/form.php [L,QSA]
+RewriteRule ^company/edit/([^/]+)/?$ admin/setting/company/form.php?id=$1 [L,QSA]
+RewriteRule ^company-logo-setup/?$ admin/setting/company-logo-setup/index.php [L,QSA]
+
+# Team Role
+RewriteRule ^teamrole/?$ admin/setting/teamrole/list.php [L]
+RewriteRule ^teamrole/setting/([^/]+)/?$ admin/setting/teamrole/setting.php?id=$1 [L]
+
+# Team Person
+RewriteRule ^team-person/?$ admin/setting/team-person/list.php [L]
+RewriteRule ^team-person/add/?$ admin/setting/team-person/form.php [L]
+RewriteRule ^team-person/edit/([^/]+)/?$ admin/setting/team-person/form.php?id=$1 [L]
+
+# User Type
+RewriteRule ^user-type/?$ admin/setting/user-type/list.php [L]
+
+# Profile
+RewriteRule ^profile/?$ profile.php [L]
+RewriteRule ^profile/edit/?$ profile.php?action=edit [L]
+
+# Customer (Sales & Marketing)
+RewriteRule ^customer/?$ admin/sales-marketing/customer/list.php [L,QSA]
+RewriteRule ^customer/add/?$ admin/sales-marketing/customer/form.php [L,QSA]
+RewriteRule ^customer/edit/([^/]+)/?$ admin/sales-marketing/customer/form.php?id=$1 [L,QSA]
+
+# Channel Partner
+RewriteRule ^channel-partner/?$ admin/channel-partner/list.php [L,QSA]
+RewriteRule ^channel-partner-customer/?$ admin/channel-partner/customer/list.php [L,QSA]
+RewriteRule ^channel-partner-customer/add/?$ admin/channel-partner/customer/form.php [L,QSA]
+RewriteRule ^channel-partner-customer/edit/([^/]+)/?$ admin/channel-partner/customer/form.php?id=$1 [L,QSA]
+
+
+# Manage Complain (Sales & Marketing)
+RewriteRule ^complain/?$ admin/sales-marketing/complain/list.php [L,QSA]
+RewriteRule ^complain/add/?$ admin/sales-marketing/complain/form.php [L,QSA]
+RewriteRule ^complain/edit/([^/]+)/?$ admin/sales-marketing/complain/form.php?id=$1 [L,QSA]
+
+# Dashboard Sub-module Routes
+RewriteRule ^mis-dashboard/?$ dashboard.php [L,QSA]
+RewriteRule ^tracking-dash/?$ dashboard.php?tab=tracking [L,QSA]
+
+# Workspace Sub-Module Grid Routes (Clean URLs)
+RewriteRule ^(dashboard|sales-marketing|order-history|hr|master|sub-master|utility|customer-reports|sales-team-reports|remark-analysis-reports|setting)/?$ index.php?module_slug=$1 [L,QSA]
+
+# Quotation (Sales & Marketing)
+RewriteRule ^quotation/?$ admin/sales-marketing/quotation/list.php [L,QSA]
+RewriteRule ^quotation/add/?$ admin/sales-marketing/quotation/form.php [L,QSA]
+RewriteRule ^quotation/edit/([^/]+)/?$ admin/sales-marketing/quotation/form.php?id=$1 [L,QSA]
+RewriteRule ^quotation/print/([^/]+)/?$ admin/sales-marketing/quotation/print.php?id=$1 [L,QSA]
+
+# All Orders (Order History)
+RewriteRule ^all-orders/?$ admin/order-history/all-orders/list.php [L,QSA]
+RewriteRule ^all-orders/add/?$ admin/order-history/all-orders/form.php [L,QSA]
+RewriteRule ^all-orders/edit/([^/]+)/?$ admin/order-history/all-orders/form.php?id=$1 [L,QSA]
+RewriteRule ^all-orders/repeat/([^/]+)/?$ admin/order-history/all-orders/form.php?repeat_id=$1 [L,QSA]
+RewriteRule ^all-orders/print/([^/]+)/?$ admin/order-history/all-orders/print.php?id=$1 [L,QSA]
+RewriteRule ^pending-receive-payment/?$ admin/order-history/pending-receive-payment/list.php [L,QSA]
+
+# Channel Partner Order (Order History)
+RewriteRule ^channel-partner-order/?$ admin/order-history/channel-partner-order/list.php [L,QSA]
+RewriteRule ^channel-partner-order/add/?$ admin/order-history/channel-partner-order/form.php [L,QSA]
+RewriteRule ^channel-partner-order/edit/([^/]+)/?$ admin/order-history/channel-partner-order/form.php?id=$1 [L,QSA]
+RewriteRule ^channel-partner-order/repeat/([^/]+)/?$ admin/order-history/channel-partner-order/form.php?repeat_id=$1 [L,QSA]
+RewriteRule ^channel-partner-order/print/([^/]+)/?$ admin/order-history/channel-partner-order/print.php?id=$1 [L,QSA]
+
+# Existing Files / Folders
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
