@@ -112,8 +112,56 @@ include BASE_PATH . '/component/breadcrumb.php';
                     <?php endif; ?>
                     <input type="hidden" name="remove_image" id="remove_image" value="0">
 
-                    <!-- Row 1: Assigned Sales Person, Customer Company Name, Company establish date, Company Owner Name, Owner's DOB, Date of Marriage Anniversary -->
+                    <!-- Hierarchy: Country, State, City, Pincode, Client Code, Assigned Sales Person, Customer Company Name, Company establish date, Company Owner Name, Owner's DOB, Date of Marriage Anniversary, GST No, Mobile No, Email, Category, Turnover; remaining fields as-is -->
                     <div class="row g-3">
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">Country</label>
+                                <select name="country_id" id="select-country" class="form-select country_base_state">
+                                    <option value="">Select Country</option>
+                                    <?php foreach ($countries as $c): ?>
+                                        <option value="<?= $c['id'] ?>" <?= ((int)$c['id'] === (int)$customer['country_id']) ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($c['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">State</label>
+                                <select name="state_id" id="select-state" class="form-select state_base_city">
+                                    <option value="">Select State</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">City</label>
+                                <select name="city_id" id="select-city" class="form-select city_base_state">
+                                    <option value="">Select City</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">Pincode</label>
+                                <input type="text" name="pincode" id="pincode" class="form-control" placeholder="Enter Pincode"
+                                    maxlength="10" value="<?= htmlspecialchars($customer['pincode'] ?? '') ?>">
+                            </div>
+                        </div>
+
+                        <div class="col-lg-2 col-md-6 col-sm-12">
+                            <div class="mb-1">
+                                <label class="form-label">Client Code</label>
+                                <input type="text" name="client_code" id="client_code" class="form-control" maxlength="10" placeholder="Enter Client Code"
+                                    value="<?= htmlspecialchars($customer['client_code'] ?? '') ?>">
+                            </div>
+                        </div>
+
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
                                 <label class="form-label">Assigned Sales Person <span class="text-danger">*</span></label>
@@ -209,14 +257,6 @@ include BASE_PATH . '/component/breadcrumb.php';
 
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
-                                <label class="form-label">Client Code</label>
-                                <input type="text" name="client_code" id="client_code" class="form-control" maxlength="10" placeholder="Enter Client Code"
-                                    value="<?= htmlspecialchars($customer['client_code'] ?? '') ?>">
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
                                 <label class="form-label">Turnover</label>
                                 <input type="text" name="turnover" id="turnover" class="form-control" placeholder="Enter Turnover"
                                     value="<?= htmlspecialchars($customer['turnover'] ?? '') ?>">
@@ -233,38 +273,6 @@ include BASE_PATH . '/component/breadcrumb.php';
 
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
-                                <label class="form-label">Country</label>
-                                <select name="country_id" id="select-country" class="form-select country_base_state">
-                                    <option value="">Select Country</option>
-                                    <?php foreach ($countries as $c): ?>
-                                        <option value="<?= $c['id'] ?>" <?= ((int)$c['id'] === (int)$customer['country_id']) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($c['name']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
-                                <label class="form-label">State</label>
-                                <select name="state_id" id="select-state" class="form-select state_base_city">
-                                    <option value="">Select State</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
-                                <label class="form-label">City</label>
-                                <select name="city_id" id="select-city" class="form-select city_base_state">
-                                    <option value="">Select City</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
                                 <label class="form-label">Zone</label>
                                 <select name="zone_id" id="select-zone" class="form-select">
                                     <option value="">Select Zone</option>
@@ -274,14 +282,6 @@ include BASE_PATH . '/component/breadcrumb.php';
                                         </option>
                                     <?php endforeach; ?>
                                 </select>
-                            </div>
-                        </div>
-
-                        <div class="col-lg-2 col-md-6 col-sm-12">
-                            <div class="mb-1">
-                                <label class="form-label">Pincode</label>
-                                <input type="text" name="pincode" id="pincode" class="form-control" placeholder="Enter Pincode"
-                                    maxlength="10" value="<?= htmlspecialchars($customer['pincode'] ?? '') ?>">
                             </div>
                         </div>
 

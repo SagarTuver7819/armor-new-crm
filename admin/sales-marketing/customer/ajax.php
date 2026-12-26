@@ -460,49 +460,56 @@ $canEdit   = hasPermission('customer', 'updates');
 $canDelete = hasPermission('customer', 'deletes');
 
 $searchColumns = [
-    'u.name',
+    'cn.name',
+    's.name',
+    'ci.name',
+    'c.pincode',
     'c.client_code',
+    'u.name',
     'c.firm_name',
     'c.person_name',
     'c.gst_no',
     'c.mobile_no',
     'c.email',
-    's.name',
-    'ci.name',
-    'c.pincode',
+    'cat.name',
     'c.turnover',
     'c.turnover_year',
-    'cat.name'
+    'z.name'
 ];
 
 $columns = [
-    0 => null,
-    1 => 'u.name',
-    2 => 'c.client_code',
-    3 => 'c.firm_name',
-    4 => 'c.person_name',
-    5 => 'c.gst_no',
-    6 => 'c.mobile_no',
-    7 => 's.name',
-    8 => 'ci.name',
-    9 => 'c.pincode',
-    10 => 'c.turnover',
-    11 => 'c.turnover_year',
-    12 => 'cat.name',
-    13 => null,
-    14 => 'c.created_at',
-    15 => 'c.status',
-    16 => null
+    0  => null,
+    1  => "CONCAT(IFNULL(cn.name,''), ' ', IFNULL(s.name,''), ' ', IFNULL(ci.name,''))",
+    2  => 'c.pincode',
+    3  => 'c.client_code',
+    4  => 'u.name',
+    5  => 'c.firm_name',
+    6  => 'c.company_establish_date',
+    7  => 'c.person_name',
+    8  => 'c.owner_dob',
+    9  => 'c.marriage_anniversary_date',
+    10 => 'c.gst_no',
+    11 => 'c.mobile_no',
+    12 => 'c.email',
+    13 => 'cat.name',
+    14 => 'c.turnover',
+    15 => 'c.turnover_year',
+    16 => 'z.name',
+    17 => null,
+    18 => 'c.created_at',
+    19 => 'c.status',
+    20 => null
 ];
 
 $joins = "LEFT JOIN users u ON u.id = c.sales_officer_id
           LEFT JOIN (SELECT customer_id, MIN(id) AS system_user_id FROM users WHERE customer_id IS NOT NULL AND customer_id > 0 GROUP BY customer_id) cu ON cu.customer_id = c.id
+          LEFT JOIN country cn ON cn.id = c.country_id
           LEFT JOIN state s ON s.id = c.state_id
           LEFT JOIN city ci ON ci.id = c.city_id
           LEFT JOIN category cat ON cat.id = c.category_id
           LEFT JOIN zone z ON z.id = c.zone_id";
 
-$select = "c.*, u.name AS sales_officer_name, cu.system_user_id, s.name AS state_name, ci.name AS city_name, cat.name AS category_name, z.name AS zone_name";
+$select = "c.*, u.name AS sales_officer_name, cu.system_user_id, cn.name AS country_name, s.name AS state_name, ci.name AS city_name, cat.name AS category_name, z.name AS zone_name";
 
 handle_datatable([
     'table'                => "$tbl c",
@@ -557,19 +564,24 @@ handle_datatable([
             </li>';
         }
 
-        // Phone & Email column
-        $phoneHtml = '';
-        if (!empty($row['mobile_no'])) {
-            $phoneHtml .= '<div class="customer-phone-no">' . htmlspecialchars($row['mobile_no']) . '</div>';
-        }
-        if (!empty($row['email'])) {
-            $phoneHtml .= '<div class="customer-email-link">Email: ' . htmlspecialchars($row['email']) . '</div>';
-        }
-        if (empty($phoneHtml)) {
-            $phoneHtml = '-';
-        } else {
-            $phoneHtml = '<div class="customer-phone-col">' . $phoneHtml . '</div>';
-        }
+        $formatGridDate = function ($value) {
+            if (empty($value) || $value === '0000-00-00') {
+                return '-';
+            }
+            $ts = strtotime($value);
+            return $ts ? date('d-m-Y', $ts) : '-';
+        };
+
+        $displayText = function ($value) {
+            $value = trim((string)($value ?? ''));
+            return $value !== '' ? htmlspecialchars($value) : '-';
+        };
+
+        $locationHtml = '<div class="customer-location-col">'
+            . '<div><span class="customer-location-label">Country:</span> ' . $displayText($row['country_name'] ?? '') . '</div>'
+            . '<div><span class="customer-location-label">State:</span> ' . $displayText($row['state_name'] ?? '') . '</div>'
+            . '<div><span class="customer-location-label">City:</span> ' . $displayText($row['city_name'] ?? '') . '</div>'
+            . '</div>';
 
         // Image Path Column
         $imgHtml = '<div class="customer-table-img-placeholder"><i data-lucide="user" class="fs-18"></i></div>';
@@ -591,18 +603,22 @@ handle_datatable([
 
         return [
             $srNo,
-            htmlspecialchars($row['sales_officer_name'] ?? '-'),
-            htmlspecialchars($row['client_code'] ?? '-'),
-            '<strong>' . htmlspecialchars($row['firm_name'] ?? '-') . '</strong>',
-            htmlspecialchars($row['person_name'] ?? '-'),
-            htmlspecialchars($row['gst_no'] ?? '-'),
-            $phoneHtml,
-            htmlspecialchars($row['state_name'] ?? '-'),
-            htmlspecialchars($row['city_name'] ?? '-'),
-            htmlspecialchars($row['pincode'] ?? '-'),
-            htmlspecialchars($row['turnover'] ?? '-'),
-            htmlspecialchars($row['turnover_year'] ?? '-'),
-            htmlspecialchars($row['category_name'] ?? '-'),
+            $locationHtml,
+            $displayText($row['pincode'] ?? ''),
+            $displayText($row['client_code'] ?? ''),
+            $displayText($row['sales_officer_name'] ?? ''),
+            '<strong>' . $displayText($row['firm_name'] ?? '') . '</strong>',
+            $formatGridDate($row['company_establish_date'] ?? ''),
+            $displayText($row['person_name'] ?? ''),
+            $formatGridDate($row['owner_dob'] ?? ''),
+            $formatGridDate($row['marriage_anniversary_date'] ?? ''),
+            $displayText($row['gst_no'] ?? ''),
+            $displayText($row['mobile_no'] ?? ''),
+            $displayText($row['email'] ?? ''),
+            $displayText($row['category_name'] ?? ''),
+            $displayText($row['turnover'] ?? ''),
+            $displayText($row['turnover_year'] ?? ''),
+            $displayText($row['zone_name'] ?? ''),
             $imgHtml,
             $createDateHtml,
             dt_status_switch($encId, $row['status'], $tbl, true),
@@ -610,6 +626,7 @@ handle_datatable([
                 'can_edit'     => $canEdit,
                 'can_delete'   => $canDelete,
                 'is_encrypted' => true,
+                'view_url'     => SITE_URL . 'customer/view/' . $encId,
                 'edit_url'     => SITE_URL . 'customer/edit/' . $encId,
                 'extra_items'  => $extraItems
             ])

@@ -131,6 +131,7 @@ function dt_status_switch($id, $status, $tbl, $isEncrypted = false)
  * @param array $options Configuration options:
  *   - can_edit: bool (default: true)
  *   - can_delete: bool (default: true)
+ *   - view_url: string (optional, custom URL for view link, e.g. SITE_URL.'customer/view/'.$id)
  *   - edit_url: string (optional, custom URL for edit link, e.g. SITE_URL.'product/edit/'.$id)
  *   - edit_class: string (default: "{$tbl}_edit")
  *   - is_encrypted: bool (default: false)
@@ -141,6 +142,7 @@ function dt_action_dropdown($id, $tbl, array $options = [])
 {
     $canEdit     = $options['can_edit'] ?? true;
     $canDelete   = $options['can_delete'] ?? true;
+    $viewUrl     = $options['view_url'] ?? '';
     $editUrl     = $options['edit_url'] ?? '';
     $editClass   = $options['edit_class'] ?? ($tbl . '_edit');
     $isEncrypted = $options['is_encrypted'] ?? false;
@@ -149,7 +151,16 @@ function dt_action_dropdown($id, $tbl, array $options = [])
     $encId = $isEncrypted ? $id : encrypt_id($id);
     $actionItems = '';
 
-    // 1. EDIT FIRST
+    // 1. VIEW FIRST
+    if (!empty($viewUrl)) {
+        $actionItems .= '<li>
+            <a class="dropdown-item text-secondary fw-semibold" href="' . htmlspecialchars($viewUrl) . '">
+               <i data-lucide="eye" class="fs-14"></i> View
+            </a>
+        </li>';
+    }
+
+    // 2. EDIT
     if ($canEdit) {
         if (!empty($editUrl)) {
             $actionItems .= '<li>

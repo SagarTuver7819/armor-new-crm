@@ -102,6 +102,7 @@ RewriteRule ^profile/edit/?$ profile.php?action=edit [L]
 # Customer (Sales & Marketing)
 RewriteRule ^customer/?$ admin/sales-marketing/customer/list.php [L,QSA]
 RewriteRule ^customer/add/?$ admin/sales-marketing/customer/form.php [L,QSA]
+RewriteRule ^customer/view/([^/]+)/?$ admin/sales-marketing/customer/view.php?id=$1 [L,QSA]
 RewriteRule ^customer/edit/([^/]+)/?$ admin/sales-marketing/customer/form.php?id=$1 [L,QSA]
 
 # Channel Partner

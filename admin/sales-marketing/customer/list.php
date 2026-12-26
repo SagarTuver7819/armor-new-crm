@@ -12,25 +12,29 @@ $showAdd = hasPermission('customer', 'adds');
 $breadcrumbType = 'list';
 $addType = 'redirect';
 $addUrl = SITE_URL . 'customer/add';
-$fields = 'firm_name:Customer Company Name, person_name:Company Owner Name, mobile_no:Mobile No, email:Email, client_code:Client Code, pincode:Pincode';
+$fields = 'country_id:Country, state_id:State, city_id:City, pincode:Pincode, client_code:Client Code, sales_officer_id:Assigned Sales Person, firm_name:Customer Company Name, company_establish_date:Company establish date, person_name:Company Owner Name, owner_dob:Owner\'s DOB, marriage_anniversary_date:Date of Marriage Anniversary, gst_no:GST No, mobile_no:Mobile No, email:Email, category_id:Category, turnover:Turnover, turnover_year:Turnover Year, zone_id:Zone';
 $module = 'customer';
 include BASE_PATH . '/component/breadcrumb.php';
 
 $ajaxUrl = SITE_URL . 'admin/sales-marketing/customer/ajax.php';
 $tableHeaders = [
     'No.',
-    'Sales Person',
-    'Client Code',
-    'Customer Company Name',
-    'Company Owner Name',
-    'Gst Number',
-    'Phone',
-    'State',
-    'City',
+    'Country / State / City',
     'Pincode',
+    'Client Code',
+    'Assigned Sales Person',
+    'Customer Company Name',
+    'Company establish date',
+    'Company Owner Name',
+    "Owner's DOB",
+    'Date of Marriage Anniversary',
+    'GST No',
+    'Mobile No',
+    'Email',
+    'Category',
     'Turnover',
     'Turnover Year',
-    'Category',
+    'Zone',
     'Image Path',
     'Customer Create Date',
     'Status',
