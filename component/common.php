@@ -2597,19 +2597,16 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_excel') {
                 OR c.client_code LIKE '%$searchEsc%'
                 OR c.mobile_no LIKE '%$searchEsc%'
                 OR u.name LIKE '%$searchEsc%'
-                OR ct.name LIKE '%$searchEsc%'
             )";
         }
         $quotWhere = !empty($quotConditions) ? "WHERE " . implode(" AND ", $quotConditions) : "";
 
         $quotSql = "SELECT t.id, t.quotation_no, t.quotation_date, t.grand_total,
                            c.firm_name, c.person_name, c.client_code, c.mobile_no,
-                           ct.name AS quotation_type,
                            u.name AS sales_person_name,
                            COALESCE(o.order_count, 0) AS has_order
                     FROM quotation t
                     LEFT JOIN customer c ON c.id = t.customer_id
-                    LEFT JOIN customer_type ct ON ct.id = t.customer_type_id
                     LEFT JOIN users u ON u.id = t.sales_executive_id
                     LEFT JOIN (
                         SELECT quotation_id, COUNT(*) AS order_count
@@ -2690,7 +2687,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_excel') {
             <table>
                 <thead>
                     <tr>
-                        <th colspan="11" class="title-header"><?= $reportTitle ?></th>
+                        <th colspan="10" class="title-header"><?= $reportTitle ?></th>
                     </tr>
                     <tr>
                         <th class="col-header" style="width: 50px; text-align: right;">No.</th>
@@ -2702,7 +2699,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_excel') {
                         <th class="col-header" style="width: 100px; text-align: left;">Client Code</th>
                         <th class="col-header" style="width: 130px; text-align: right;">Company Mobile No</th>
                         <th class="col-header" style="width: 160px; text-align: left;">Sales Person Name</th>
-                        <th class="col-header" style="width: 130px; text-align: left;">Quotation Type</th>
                         <th class="col-header" style="width: 130px; text-align: right;">Order Amount</th>
                     </tr>
                 </thead>
@@ -2724,13 +2720,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_excel') {
                                 <td class="text-left" style="text-align: left; mso-number-format:'\@';"><?= htmlspecialchars($r['client_code'] ?? '-') ?></td>
                                 <td class="text-right" style="text-align: right; mso-number-format:'\@';"><?= htmlspecialchars($r['mobile_no'] ?? '-') ?></td>
                                 <td class="text-left" style="text-align: left;"><?= htmlspecialchars($r['sales_person_name'] ?? '-') ?></td>
-                                <td class="text-left" style="text-align: left;"><?= htmlspecialchars($r['quotation_type'] ?? '-') ?></td>
                                 <td class="text-right" style="text-align: right; mso-number-format:'\₹\#\,\#\#0\.00';">₹<?= number_format((float)($r['grand_total'] ?? 0), 2, '.', '') ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="11" class="text-center" style="text-align: center;">No records found</td>
+                            <td colspan="10" class="text-center" style="text-align: center;">No records found</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>
@@ -4027,19 +4022,16 @@ if (isset($_GET['action']) && $_GET['action'] === 'print_data') {
                 OR c.client_code LIKE '%$searchEsc%'
                 OR c.mobile_no LIKE '%$searchEsc%'
                 OR u.name LIKE '%$searchEsc%'
-                OR ct.name LIKE '%$searchEsc%'
             )";
         }
         $quotWhere = !empty($quotConditions) ? "WHERE " . implode(" AND ", $quotConditions) : "";
 
         $quotSql = "SELECT t.id, t.quotation_no, t.quotation_date, t.grand_total,
                            c.firm_name, c.person_name, c.client_code, c.mobile_no,
-                           ct.name AS quotation_type,
                            u.name AS sales_person_name,
                            COALESCE(o.order_count, 0) AS has_order
                     FROM quotation t
                     LEFT JOIN customer c ON c.id = t.customer_id
-                    LEFT JOIN customer_type ct ON ct.id = t.customer_type_id
                     LEFT JOIN users u ON u.id = t.sales_executive_id
                     LEFT JOIN (
                         SELECT quotation_id, COUNT(*) AS order_count
@@ -4154,7 +4146,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'print_data') {
             <table class="print-table">
                 <thead>
                     <tr>
-                        <th colspan="11" class="title-header">
+                        <th colspan="10" class="title-header">
                             <?= $reportTitle ?>
                         </th>
                     </tr>
@@ -4168,7 +4160,6 @@ if (isset($_GET['action']) && $_GET['action'] === 'print_data') {
                         <th class="col-header" style="width: 90px; text-align: left;">Client Code</th>
                         <th class="col-header" style="width: 110px; text-align: right;">Company Mobile No</th>
                         <th class="col-header" style="text-align: left; width: 140px;">Sales Person Name</th>
-                        <th class="col-header" style="width: 110px; text-align: left;">Quotation Type</th>
                         <th class="col-header text-right" style="width: 110px; text-align: right;">Order Amount</th>
                     </tr>
                 </thead>
@@ -4190,13 +4181,12 @@ if (isset($_GET['action']) && $_GET['action'] === 'print_data') {
                                 <td class="text-left" style="text-align: left;"><?= htmlspecialchars($r['client_code'] ?? '-') ?></td>
                                 <td class="text-right" style="text-align: right;"><?= htmlspecialchars($r['mobile_no'] ?? '-') ?></td>
                                 <td class="text-left" style="text-align: left;"><?= htmlspecialchars($r['sales_person_name'] ?? '-') ?></td>
-                                <td class="text-left" style="text-align: left;"><?= htmlspecialchars($r['quotation_type'] ?? '-') ?></td>
                                 <td class="text-right" style="text-align: right; font-weight: 500;">₹<?= number_format((float)($r['grand_total'] ?? 0), 2) ?></td>
                             </tr>
                         <?php endforeach; ?>
                     <?php else: ?>
                         <tr>
-                            <td colspan="11" class="text-center" style="padding: 12px;">No records found</td>
+                            <td colspan="10" class="text-center" style="padding: 12px;">No records found</td>
                         </tr>
                     <?php endif; ?>
                 </tbody>

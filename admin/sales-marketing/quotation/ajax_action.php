@@ -12,33 +12,7 @@ header('Content-Type: application/json');
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $response = ['status' => false, 'message' => 'Invalid action'];
 
-// 1. Get Customers filtered by Customer Type
-if ($action === 'get_customers_by_type') {
-    $customer_type_id = isset($_GET['customer_type_id']) ? (int)$_GET['customer_type_id'] : 0;
-
-    $where = "status = 1";
-    if ($customer_type_id > 0) {
-        $where .= " AND COALESCE(customer_type_id, 0) IN (0, $customer_type_id)";
-    }
-
-    $customers = db_rows("SELECT id, firm_name, person_name, mobile_no FROM customer WHERE $where ORDER BY firm_name ASC");
-    $data = [];
-    foreach ($customers as $c) {
-        $displayName = !empty($c['firm_name']) ? $c['firm_name'] : $c['person_name'];
-        if (!empty($c['person_name']) && $c['firm_name'] !== $c['person_name']) {
-            $displayName .= ' (' . $c['person_name'] . ')';
-        }
-        $data[] = [
-            'id' => $c['id'],
-            'name' => $displayName
-        ];
-    }
-
-    echo json_encode(['status' => true, 'data' => $data]);
-    exit;
-}
-
-// 2. Get Single Customer Full Details & Quotation Counts
+// Get Single Customer Full Details & Quotation Counts
 if ($action === 'get_customer_details') {
     $customer_id = isset($_GET['customer_id']) ? (int)$_GET['customer_id'] : 0;
 
@@ -83,7 +57,6 @@ if ($action === 'get_customer_details') {
 
     $data = [
         'id'                    => (int)$customer['id'],
-        'customer_type_id'      => (int)$customer['customer_type_id'],
         'firm_name'             => $customer['firm_name'] ?? '',
         'person_name'           => $customer['person_name'] ?? '',
         'phone'                 => $customer['mobile_no'] ?? '',

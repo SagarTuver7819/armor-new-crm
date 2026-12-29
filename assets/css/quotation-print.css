@@ -1,0 +1,90 @@
+/* Quotation print: Tally / Miracle style ruled A4 page.
+   The approved letterhead (header, footer, frame) is a full page image behind each sheet.
+   Pages are built by assets/js/quotation-print.js. */
+/* Calibri comes with Windows and Office. Carlito has the same letter widths, for devices without Calibri. */
+.q-doc { --line: 1px solid #222; font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.3; color: #000; }
+
+.q-sheet {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    margin: 20px auto;
+    /* Clear space between the letterhead header line and footer band */
+    padding: 41.5mm 6.5mm 20mm;
+    background: #fff;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+}
+.q-letterhead { position: absolute; inset: 0; width: 210mm; height: 297mm; }
+.q-plain .q-letterhead { display: none; }
+.q-plain .q-sheet { padding: 8mm 6.5mm; }
+.q-sheet .brand-header { display: none; }
+.q-plain .q-sheet .brand-header { display: block; flex: none; background: none; border-bottom: var(--line); padding: 8px 12px; }
+
+.q-box { position: relative; height: 100%; display: flex; flex-direction: column; border: var(--line); }
+.q-box > * { flex: none; }
+
+.q-title { text-align: center; font-size: 15pt; font-weight: 700; letter-spacing: 0.5px; padding: 5px; border-bottom: var(--line); }
+
+/* Customer and quotation details */
+.q-parties { display: grid; grid-template-columns: 1.35fr 1fr 66mm; border-bottom: var(--line); }
+.q-parties > div + div { border-left: var(--line); }
+.q-party { padding: 5px 7px; overflow-wrap: anywhere; }
+.q-label { font-size: 9.5pt; color: #333; }
+.q-name { font-size: 12.5pt; font-weight: 700; }
+.q-meta { width: 100%; height: 100%; border-collapse: collapse; }
+.q-doc .q-meta td { padding: 1.5px 7px; border-bottom: var(--line); }
+.q-doc .q-meta tr:last-child td { border-bottom: 0; }
+.q-meta td:first-child { width: 29mm; white-space: nowrap; }
+.q-meta td:last-child { font-weight: 700; }
+
+/* Items: the column lines run down to the total row, whatever the number of items */
+.q-items { flex: 1 1 0 !important; min-height: 0; }
+.q-items table { width: 100%; height: 100%; table-layout: fixed; border-collapse: collapse; }
+.q-doc .q-items th { background: #ececec; border-bottom: var(--line); padding: 4px 3px; font-weight: 700; text-align: center; vertical-align: middle; }
+.q-doc .q-items td { padding: 2px 5px; vertical-align: top; overflow-wrap: anywhere; }
+.q-items th + th, .q-items td + td { border-left: var(--line); }
+.q-items .q-fill td { height: 100%; padding: 0; }
+.q-doc .q-items tfoot td { border-top: var(--line); font-weight: 700; padding: 4px 5px; }
+.q-thumb { float: left; width: 8mm; height: 8mm; object-fit: contain; margin-right: 5px !important; }
+.q-desc { overflow: hidden; }
+.q-doc .c { text-align: center; }
+.q-doc .r { text-align: right; white-space: nowrap; }
+.q-measure table { height: auto; }
+.q-measure .q-fill { display: none; }
+
+/* Tax summary and totals */
+.q-split { display: grid; grid-template-columns: 1fr 72mm; border-top: var(--line); }
+.q-split > div + div { border-left: var(--line); }
+.q-tax, .q-totals { width: 100%; border-collapse: collapse; }
+.q-doc .q-tax th { font-size: 9.5pt; padding: 3px 4px; border-bottom: var(--line); text-align: center; background: #ececec; }
+.q-doc .q-tax td { font-size: 10pt; padding: 2.5px 4px; }
+.q-tax th + th, .q-tax td + td { border-left: var(--line); }
+.q-doc .q-tax tfoot td { border-top: var(--line); border-bottom: var(--line); font-weight: 700; }
+.q-doc .q-totals td { padding: 2px 7px; }
+.q-doc .q-totals .q-grand td { border-top: var(--line); font-size: 13pt; font-weight: 700; padding: 5px 7px; }
+.q-totals-cell { display: flex; flex-direction: column; justify-content: flex-end; }
+.q-words { border-top: var(--line); padding: 4px 7px; }
+
+/* Bank, terms, signature */
+.q-notes { display: grid; grid-template-columns: 1fr 1fr; border-top: var(--line); }
+.q-notes > div + div { border-left: var(--line); }
+.q-note { padding: 3px 7px; font-size: 10pt; overflow-wrap: anywhere; }
+.q-note + .q-note { border-top: var(--line); }
+.q-head { font-weight: 700; text-decoration: underline; margin-bottom: 2px !important; }
+.q-doc .q-note ul, .q-doc .q-note ol { padding-left: 13px; }
+.q-doc .bank-content-wrap li { font-size: 10pt; line-height: 1.35; color: #000; margin-bottom: 0; }
+.q-note img { max-width: 100%; max-height: 30mm; }
+.q-sign { display: flex; justify-content: space-between; align-items: flex-end; height: 18mm; padding: 4px 7px; border-top: var(--line); }
+.q-sign > div:last-child { height: 100%; display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
+.q-page-no { position: absolute; right: 7px; top: 7px; font-size: 9.5pt; }
+
+/* Used by quotation-print.js when it saves a second page */
+.q-compact { font-size: 9.5pt; line-height: 1.25; }
+.q-compact .q-note, .q-doc.q-compact .bank-content-wrap li { font-size: 9pt; line-height: 1.2; }
+.q-compact .q-sign { height: 15mm; }
+
+@media print {
+    .q-sheet { margin: 0; box-shadow: none; break-after: page; }
+    .q-sheet:last-child { break-after: auto; }
+}

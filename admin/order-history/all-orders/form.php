@@ -140,8 +140,6 @@ if ($isEdit || $isRepeat) {
     if ($qData) {
         $order['customer_type_id']         = $qData['customer_type_id'] ?? '';
         $order['customer_id']              = $qData['customer_id'] ?? '';
-        $order['vendor_code']              = $qData['vendor_rfq_no'] ?? '';
-        $order['tender_code']              = $qData['tender_code'] ?? '';
         $order['transport_by_id']          = $qData['transport_by_id'] ?? '';
         $order['transporter_detail_id']    = $qData['transporter_detail_id'] ?? '';
         $order['delivery']                 = !empty($qData['delivery']) ? $qData['delivery'] : 'Door';
@@ -1042,7 +1040,10 @@ $(document).ready(function() {
             dataType: 'json',
             success: function(res) {
                 if (customerSelect) {
-                    customerSelect.clear();
+                    // Keep the chosen customer (e.g. from a quotation) if it is still in the list
+                    let current = customerSelect.getValue();
+                    let keep = !!current && res.status && Array.isArray(res.data) && res.data.some(c => String(c.id) === current);
+                    customerSelect.clear(keep);
                     customerSelect.clearOptions();
                     customerSelect.addOption({ value: '', text: 'Select Customer', $order: 1 });
                     let order = 2;
@@ -1055,7 +1056,7 @@ $(document).ready(function() {
                             });
                         });
                     }
-                    customerSelect.setValue('');
+                    customerSelect.setValue(keep ? current : '', keep);
                     customerSelect.refreshOptions(false);
                 }
             }

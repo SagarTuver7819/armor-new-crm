@@ -32,13 +32,9 @@ if (!hasPermission('quotation', $requiredPermission)) {
 }
 
 // 1. Validate Main Fields
-$customerTypeId      = isset($_POST['customer_type_id']) ? (int)$_POST['customer_type_id'] : 0;
 $customerId          = isset($_POST['customer_id']) ? (int)$_POST['customer_id'] : 0;
 $quotationNo         = isset($_POST['quotation_no']) ? trim($_POST['quotation_no']) : '';
 $quotationDateRaw    = isset($_POST['quotation_date']) ? trim($_POST['quotation_date']) : '';
-$vendorRfqNo         = isset($_POST['vendor_rfq_no']) ? trim($_POST['vendor_rfq_no']) : '';
-$tenderCode          = isset($_POST['tender_code']) ? trim($_POST['tender_code']) : '';
-$tenderNo            = isset($_POST['tender_no']) ? trim($_POST['tender_no']) : '';
 $transportById       = isset($_POST['transport_by_id']) ? (int)$_POST['transport_by_id'] : 0;
 $transporterDetailId = isset($_POST['transporter_detail_id']) ? (int)$_POST['transporter_detail_id'] : 0;
 $delivery            = isset($_POST['delivery']) ? trim($_POST['delivery']) : '';
@@ -193,13 +189,9 @@ try {
     if ($isEdit) {
         // Build Update Query
         $updateSql = "UPDATE quotation SET 
-            customer_type_id = $customerTypeId,
             customer_id = $customerId,
             quotation_no = '$quotationNoEsc',
             quotation_date = '$quotationDate',
-            vendor_rfq_no = '" . db_escape($vendorRfqNo) . "',
-            tender_code = '" . db_escape($tenderCode) . "',
-            tender_no = '" . db_escape($tenderNo) . "',
             terms_condition_id = $termsConditionId,
             transport_by_id = $transportById,
             transporter_detail_id = $transporterDetailId,
@@ -250,16 +242,16 @@ try {
         $attachmentVal = $attachmentFilename ? "'" . db_escape($attachmentFilename) . "'" : "NULL";
 
         $insertSql = "INSERT INTO quotation (
-            customer_type_id, customer_id, quotation_no, quotation_date,
-            vendor_rfq_no, tender_code, tender_no, terms_condition_id, transport_by_id,
+            customer_id, quotation_no, quotation_date,
+            terms_condition_id, transport_by_id,
             transporter_detail_id, delivery, sales_executive_id, shipping_address, billing_address,
             attachment, total_qty, total_amount, cash_discount_percent, cash_discount_amount,
             additional_discount_percent, additional_discount_amount, total_taxable, sub_total,
             total_tax, gst_on_off, tcs_on_off, tcs_amount, round_off, grand_total,
             remark, terms_conditions_content, regards, status, created_by, updated_by, created_at, updated_at
         ) VALUES (
-            $customerTypeId, $customerId, '$quotationNoEsc', '$quotationDate',
-            '" . db_escape($vendorRfqNo) . "', '" . db_escape($tenderCode) . "', '" . db_escape($tenderNo) . "', $termsConditionId, $transportById,
+            $customerId, '$quotationNoEsc', '$quotationDate',
+            $termsConditionId, $transportById,
             $transporterDetailId, '" . db_escape($delivery) . "', $salesExecutiveId, '" . db_escape($shippingAddress) . "', '" . db_escape($billingAddress) . "',
             $attachmentVal, $totalQty, $totalAmount, $cashDisPercent, $cashDisAmount,
             $addDisPercent, $addDisAmount, $totalTaxable, $subTotal,

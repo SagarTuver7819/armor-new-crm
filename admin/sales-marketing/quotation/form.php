@@ -18,13 +18,9 @@ if (!$isEdit && isset($_GET['customer_id'])) {
 
 $quotation = [
     'id'                    => 0,
-    'customer_type_id'      => '',
     'customer_id'           => $preselectedCustomerId ?: '',
     'quotation_no'          => '',
     'quotation_date'        => date('d-m-Y'),
-    'vendor_rfq_no'         => '',
-    'tender_code'           => '',
-    'tender_no'             => '',
     'terms_condition_id'    => '',
     'transport_by_id'       => '',
     'transporter_detail_id' => '',
@@ -127,7 +123,6 @@ if ($isEdit) {
     if ($preselectedCustomerId > 0) {
         $cRow = db_row("SELECT c.*, s.name as state_name FROM customer c LEFT JOIN state s ON s.id = c.state_id WHERE c.id = " . (int)$preselectedCustomerId);
         if ($cRow) {
-            $quotation['customer_type_id']      = $cRow['customer_type_id'] ?? '';
             $quotation['sales_executive_id']    = $cRow['sales_officer_id'] ?? '';
             $quotation['transport_by_id']       = $cRow['transport_by_id'] ?? '';
             $quotation['transporter_detail_id'] = $cRow['transporter_detail_id'] ?? '';
@@ -164,7 +159,6 @@ if ($isEdit) {
 }
 
 // Master Dropdowns
-$customerTypes    = db_rows("SELECT id, name FROM customer_type WHERE status = 1 ORDER BY id ASC");
 $termsConditions  = db_rows("SELECT id, name FROM terms_condition WHERE status = 1 ORDER BY id ASC");
 $transportBys     = db_rows("SELECT id, name FROM transport_by WHERE status = 1 ORDER BY id ASC");
 $salesExecutives  = db_rows("SELECT u.id, u.name 
@@ -177,7 +171,7 @@ $categories       = db_rows("SELECT id, name FROM category WHERE status = 1 ORDE
 $brands           = db_rows("SELECT id, name FROM brand WHERE status = 1 ORDER BY name ASC");
 
 // Customers initially (active ones)
-$customers = db_rows("SELECT id, firm_name, person_name, customer_type_id FROM customer WHERE status = 1 ORDER BY firm_name ASC");
+$customers = db_rows("SELECT id, firm_name, person_name, client_code FROM customer WHERE status = 1 ORDER BY firm_name ASC");
 
 include BASE_PATH . '/include/header.php';
 
@@ -199,21 +193,6 @@ include BASE_PATH . '/component/breadcrumb.php';
 
                     <!-- 1. INPUT FIELDS GRID (col-lg-3 col-md-3) -->
                     <div class="row g-3">
-                        <!-- Select Customer Type -->
-                        <div class="col-lg-3 col-md-3 col-sm-12">
-                            <div class="mb-2">
-                                <label class="form-label fw-semibold">Select Customer Type <span class="text-danger">*</span></label>
-                                <select name="customer_type_id" id="select-customer-type" class="form-select">
-                                    <option value="">Select Customer Type</option>
-                                    <?php foreach ($customerTypes as $ct): ?>
-                                        <option value="<?= $ct['id'] ?>" <?= ((int)$ct['id'] === (int)$quotation['customer_type_id']) ? 'selected' : '' ?>>
-                                            <?= htmlspecialchars($ct['name']) ?>
-                                        </option>
-                                    <?php endforeach; ?>
-                                </select>
-                            </div>
-                        </div>
-
                         <!-- Select Customer -->
                         <div class="col-lg-3 col-md-3 col-sm-12">
                             <div class="mb-2">
@@ -226,9 +205,13 @@ include BASE_PATH . '/component/breadcrumb.php';
                                         if (!empty($c['person_name']) && $c['firm_name'] !== $c['person_name']) {
                                             $disp .= ' (' . $c['person_name'] . ')';
                                         }
+                                        // Client code is part of the text, so the dropdown search finds it too
+                                        $clientCode = trim($c['client_code'] ?? '');
+                                        if ($clientCode !== '') {
+                                            $disp = $clientCode . ' - ' . $disp;
+                                        }
                                         ?>
                                         <option value="<?= $c['id'] ?>"
-                                            data-type="<?= $c['customer_type_id'] ?>"
                                             <?= ((int)$c['id'] === (int)$quotation['customer_id']) ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($disp) ?>
                                         </option>
@@ -252,33 +235,6 @@ include BASE_PATH . '/component/breadcrumb.php';
                                 <label class="form-label fw-semibold">Quotation Date <span class="text-danger">*</span></label>
                                 <input type="text" name="quotation_date" id="quotation_date" class="form-control"
                                     value="<?= htmlspecialchars($quotation['quotation_date']) ?>" placeholder="DD-MM-YYYY" required>
-                            </div>
-                        </div>
-
-                        <!-- Vendor No / RFQ No -->
-                        <div class="col-lg-3 col-md-3 col-sm-12">
-                            <div class="mb-2">
-                                <label class="form-label">Vendor No / RFQ No</label>
-                                <input type="text" name="vendor_rfq_no" id="vendor_rfq_no" class="form-control"
-                                    value="<?= htmlspecialchars($quotation['vendor_rfq_no']) ?>" placeholder="vendor no / rfq no">
-                            </div>
-                        </div>
-
-                        <!-- Tender Code -->
-                        <div class="col-lg-3 col-md-3 col-sm-12">
-                            <div class="mb-2">
-                                <label class="form-label">Tender Code</label>
-                                <input type="text" name="tender_code" id="tender_code" class="form-control"
-                                    value="<?= htmlspecialchars($quotation['tender_code']) ?>" placeholder="Tender Code">
-                            </div>
-                        </div>
-
-                        <!-- Tender No -->
-                        <div class="col-lg-3 col-md-3 col-sm-12">
-                            <div class="mb-2">
-                                <label class="form-label">Tender No</label>
-                                <input type="text" name="tender_no" id="tender_no" class="form-control"
-                                    value="<?= htmlspecialchars($quotation['tender_no']) ?>" placeholder="Tender No">
                             </div>
                         </div>
 
@@ -761,7 +717,6 @@ include BASE_PATH . '/include/footer.php';
             return $(selector)[0]?.tomselect || null;
         }
 
-        const customerTypeSelect = initTomSelect('#select-customer-type');
         const customerSelect = initTomSelect('#select-customer');
         const termsSelect = initTomSelect('#select-terms');
         const transportBySelect = initTomSelect('#select-transport-by');
@@ -873,41 +828,6 @@ include BASE_PATH . '/include/footer.php';
             fetchNextQuotationNo();
         }
 
-        // Filter Customers when Customer Type changes
-        $(document).on('change', '#select-customer-type', function() {
-            let typeId = $(this).val();
-            $.ajax({
-                url: SITE_URL + 'admin/sales-marketing/quotation/ajax_action.php',
-                type: 'GET',
-                data: {
-                    action: 'get_customers_by_type',
-                    customer_type_id: typeId
-                },
-                dataType: 'json',
-                success: function(res) {
-                    if (res.status && customerSelect) {
-                        customerSelect.clear();
-                        customerSelect.clearOptions();
-                        customerSelect.addOption({
-                            value: '',
-                            text: 'Select Customer',
-                            $order: 1
-                        });
-                        let order = 2;
-                        $.each(res.data, function(idx, c) {
-                            customerSelect.addOption({
-                                value: String(c.id),
-                                text: c.name,
-                                $order: order++
-                            });
-                        });
-                        customerSelect.setValue('');
-                        customerSelect.refreshOptions(false);
-                    }
-                }
-            });
-        });
-
         // AUTO-POPULATE ON CUSTOMER SELECT
         $(document).on('change', '#select-customer', function() {
             let customerId = $(this).val();
@@ -969,11 +889,6 @@ include BASE_PATH . '/include/footer.php';
                             $('#btnChangeShipping').removeClass('d-none');
                         } else {
                             $('#btnChangeShipping').addClass('d-none');
-                        }
-
-                        // 4. Auto-select Customer Type if not selected
-                        if (d.customer_type_id && customerTypeSelect && !customerTypeSelect.getValue()) {
-                            customerTypeSelect.setValue(String(d.customer_type_id));
                         }
 
                         // 5. Auto-select Sales Executive if mapped to customer
@@ -1880,9 +1795,6 @@ include BASE_PATH . '/include/footer.php';
         // JQUERY VALIDATION SETUP (Matching System Standard)
         // ========================================================
         let validationRules = {
-            customer_type_id: {
-                required: true
-            },
             customer_id: {
                 required: true
             },
@@ -1916,9 +1828,6 @@ include BASE_PATH . '/include/footer.php';
         };
 
         let validationMessages = {
-            customer_type_id: {
-                required: "Please select customer type"
-            },
             customer_id: {
                 required: "Please select customer"
             },
@@ -1956,7 +1865,7 @@ include BASE_PATH . '/include/footer.php';
             messages: validationMessages,
             errorElement: "span",
             errorClass: "validation-error text-danger",
-            ignore: ':hidden:not(#select-customer-type, #select-customer, #select-transport-by, #select-transporter-detail, #select-terms, #select-sales-executive, #quotation_no, #quotation_date, #billing_address, #shipping_address)',
+            ignore: ':hidden:not(#select-customer, #select-transport-by, #select-transporter-detail, #select-terms, #select-sales-executive, #quotation_no, #quotation_date, #billing_address, #shipping_address)',
             errorPlacement: function(error, element) {
                 if (element.attr('name') === 'delivery') {
                     error.insertAfter(element.closest('.d-flex'));
@@ -2073,7 +1982,7 @@ include BASE_PATH . '/include/footer.php';
         });
 
         // Clear validation error when TomSelect values change
-        $('#select-customer-type, #select-customer, #select-transport-by, #select-transporter-detail, #select-terms, #select-sales-executive').on('change', function() {
+        $('#select-customer, #select-transport-by, #select-transporter-detail, #select-terms, #select-sales-executive').on('change', function() {
             if ($(this).val()) {
                 $(this).valid();
             }

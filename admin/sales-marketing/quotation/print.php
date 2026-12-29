@@ -93,10 +93,14 @@ if ($id <= 0) {
 // Fetch Quotation Data
 $quotation = db_row("SELECT q.*, 
                             u.name AS sales_executive_name,
-                            cr.name AS created_by_name
+                            cr.name AS created_by_name,
+                            tb.name AS transport_by_name,
+                            td.name AS transporter_name
                      FROM quotation q
                      LEFT JOIN users u ON u.id = q.sales_executive_id
                      LEFT JOIN users cr ON cr.id = q.created_by
+                     LEFT JOIN transport_by tb ON tb.id = q.transport_by_id
+                     LEFT JOIN transporter_detail td ON td.id = q.transporter_detail_id
                      WHERE q.id = $id LIMIT 1");
 
 if (!$quotation) {
@@ -187,40 +191,27 @@ if (!empty($customerState)) {
     $isGujarat = true;
 }
 
-// Group Tax Summary by HSN
-$hsnSummary = [];
-$totalTaxableVal = 0;
-$totalGstVal = 0;
-
+// Totals come from the saved quotation. A discount on the whole quotation lowers the taxable value of every item,
+// so the tax summary is scaled by the same ratio.
+$itemsTotal = 0;
 foreach ($items as $item) {
-    $hsn = !empty($item['hsn_code']) ? $item['hsn_code'] : (!empty($item['p_hsn']) ? $item['p_hsn'] : '84818020');
-    $taxable = (float)($item['taxable_amount'] ?? ($item['amount'] ?? 0));
-    $taxPercent = (float)($item['tax_percentage'] ?? 18);
-    $taxAmount = (float)($item['tax_amount'] ?? 0);
-    
-    if (!isset($hsnSummary[$hsn])) {
-        $hsnSummary[$hsn] = [
-            'hsn' => $hsn,
-            'taxable_amount' => 0,
-            'tax_rate' => $taxPercent,
-            'total_tax' => 0,
-            'cgst_rate' => $taxPercent / 2,
-            'cgst_amount' => 0,
-            'sgst_rate' => $taxPercent / 2,
-            'sgst_amount' => 0,
-            'igst_rate' => $taxPercent,
-            'igst_amount' => 0
-        ];
-    }
-    
-    $hsnSummary[$hsn]['taxable_amount'] += $taxable;
-    $hsnSummary[$hsn]['total_tax'] += $taxAmount;
-    $hsnSummary[$hsn]['cgst_amount'] += ($taxAmount / 2);
-    $hsnSummary[$hsn]['sgst_amount'] += ($taxAmount / 2);
-    $hsnSummary[$hsn]['igst_amount'] += $taxAmount;
+    $itemsTotal += (float)$item['taxable_amount'];
+}
+$finalTaxable = (float)$quotation['total_taxable'];
+$totalTax = (float)$quotation['total_tax'];
+$discountRatio = $itemsTotal > 0 ? $finalTaxable / $itemsTotal : 1;
+$gstOn = !empty($quotation['gst_on_off']);
 
-    $totalTaxableVal += $taxable;
-    $totalGstVal += $taxAmount;
+// Tax summary by HSN and GST rate
+$taxSummary = [];
+foreach ($items as $item) {
+    $hsn = $item['hsn_code'] ?: ($item['p_hsn'] ?: '84818020');
+    $taxPercent = $gstOn ? (float)$item['tax_percentage'] : 0;
+    $key = $hsn . '|' . $taxPercent;
+    $taxSummary[$key] = $taxSummary[$key] ?? ['hsn' => $hsn, 'rate' => $taxPercent, 'taxable' => 0, 'tax' => 0];
+    $taxable = (float)$item['taxable_amount'] * $discountRatio;
+    $taxSummary[$key]['taxable'] += $taxable;
+    $taxSummary[$key]['tax'] += $taxable * $taxPercent / 100;
 }
 
 $grandTotal = (float)($quotation['grand_total'] ?? 0);
@@ -264,22 +255,19 @@ $clientCode = $customer['client_code'] ?? ($customer['id'] ?? '-');
 $salesPersonName = $quotation['sales_executive_name'] ?? ($quotation['created_by_name'] ?? 'Admin');
 $editedByName = !empty($quotation['created_by_name']) ? $quotation['created_by_name'] : 'Admin';
 
-// Resolve Dynamic Theme Color Code from Session, Logo extraction or Company settings
-$themePrimaryColor = APP_PRIMARY_COLOR;
-if (!empty($quotation['quotation_view_color'])) {
-    $themePrimaryColor = $quotation['quotation_view_color'];
+$shippingAddress = !empty($quotation['shipping_address']) ? $quotation['shipping_address'] : $buyerAddress;
+$showDiscount = false;
+foreach ($items as $i => $it) {
+    $items[$i]['image_url'] = '';
+    if (!empty($it['product_image']) && file_exists(BASE_PATH . '/uploads/product/' . $it['product_image'])) {
+        $items[$i]['image_url'] = SITE_URL . 'uploads/product/' . $it['product_image'];
+            }
+    if ((float)$it['discount_percentage'] > 0 || (float)$it['discount_flat'] > 0) {
+        $showDiscount = true;
+    }
 }
-
-// Convert hex to rgb for opacity/soft tint calculations
-$hexClean = ltrim($themePrimaryColor, '#');
-if (strlen($hexClean) === 3) {
-    $hexClean = $hexClean[0].$hexClean[0].$hexClean[1].$hexClean[1].$hexClean[2].$hexClean[2];
-}
-$rVal = hexdec(substr($hexClean, 0, 2));
-$gVal = hexdec(substr($hexClean, 2, 2));
-$bVal = hexdec(substr($hexClean, 4, 2));
-$themePrimaryRgb = "{$rVal}, {$gVal}, {$bVal}";
-$themeDarkColor = !empty($quotation['bg_dark_color']) ? $quotation['bg_dark_color'] : '#0f172a';
+$money = fn($n) => number_format((float)$n, 2);
+$num = fn($n) => rtrim(rtrim(number_format((float)$n, 2, '.', ''), '0'), '.');
 $docTitle = !empty($quotation['quotation_title']) ? $quotation['quotation_title'] : 'RATE CONFIRMATION QUOTATION';
 ?>
 <!DOCTYPE html>
@@ -289,55 +277,15 @@ $docTitle = !empty($quotation['quotation_title']) ? $quotation['quotation_title'
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Quotation - <?= htmlspecialchars($quotationNo) ?></title>
     <link href="<?= SITE_URL ?>assets/libs/sansation/sansation.css" rel="stylesheet">
-    <script>
-        (function() {
-            try {
-                var lastColor = localStorage.getItem('armor_last_logo_color');
-                if (lastColor) {
-                    var parsed = JSON.parse(lastColor);
-                    if (parsed && parsed.hex && parsed.rgb) {
-                        var h = parsed.hex;
-                        var rgb = parsed.rgb.r + ', ' + parsed.rgb.g + ', ' + parsed.rgb.b;
-                        document.documentElement.style.setProperty('--theme-primary', h);
-                        document.documentElement.style.setProperty('--theme-primary-rgb', rgb);
-                        document.documentElement.style.setProperty('--theme-primary-soft', 'rgba(' + rgb + ', 0.08)');
-                        document.documentElement.style.setProperty('--theme-primary-soft2', 'rgba(' + rgb + ', 0.04)');
-                        document.documentElement.style.setProperty('--theme-primary-medium', 'rgba(' + rgb + ', 0.16)');
-                        document.documentElement.style.setProperty('--theme-primary-border', 'rgba(' + rgb + ', 0.35)');
-                    }
-                }
-            } catch(e) {}
-        })();
-    </script>
     <link rel="stylesheet" href="<?= SITE_URL ?>assets/css/custom.css?v=<?= filemtime(BASE_PATH . '/assets/css/custom.css') ?>">
-    <style>
-        :root {
-            --theme-primary: <?= htmlspecialchars($themePrimaryColor) ?>;
-            --theme-primary-rgb: <?= $themePrimaryRgb ?>;
-            --theme-primary-soft: rgba(<?= $themePrimaryRgb ?>, 0.08);
-            --theme-primary-soft2: rgba(<?= $themePrimaryRgb ?>, 0.04);
-            --theme-primary-medium: rgba(<?= $themePrimaryRgb ?>, 0.16);
-            --theme-primary-border: rgba(<?= $themePrimaryRgb ?>, 0.35);
-            --theme-dark: <?= htmlspecialchars($themeDarkColor) ?>;
-        }
-        <?php if ($hasApprovedLetterhead && !empty($approvedLetterheadUrl)): ?>
-        .page-container.with-letterhead-bg {
-            background-image: url('<?= htmlspecialchars($approvedLetterheadUrl) ?>');
-        }
-        @media print {
-            .page-container.with-letterhead-bg {
-                background-image: url('<?= htmlspecialchars($approvedLetterheadUrl) ?>') !important;
-            }
-        }
-        <?php endif; ?>
-    </style>
+    <link rel="stylesheet" href="<?= SITE_URL ?>assets/css/quotation-print.css?v=<?= filemtime(BASE_PATH . '/assets/css/quotation-print.css') ?>">
 </head>
 <body class="print-doc-body">
 
     <!-- SCREEN ONLY ACTION TOOLBAR -->
     <div class="action-bar">
         <?php if ($hasApprovedLetterhead): ?>
-            <button class="btn btn-toggle-lh" id="toggleLetterheadBtn" onclick="toggleLetterheadMode();" title="Switch between Letterhead & Plain Layout">
+            <button class="btn btn-toggle-lh" id="toggleLetterheadBtn" title="Switch between Letterhead & Plain Layout">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
                 <span id="toggleLetterheadTxt">Hide Letterhead</span>
             </button>
@@ -358,10 +306,15 @@ $docTitle = !empty($quotation['quotation_title']) ? $quotation['quotation_title'
         <?php endif; ?>
     </div>
 
-    <div class="page-container <?= $hasApprovedLetterhead ? 'with-letterhead-bg' : '' ?>" id="quotationPageContainer">
-        <div class="quotation-card">
+    <!-- One sheet with everything; assets/js/quotation-print.js splits it into pages -->
+    <div class="q-doc <?= $hasApprovedLetterhead ? '' : 'q-plain' ?>" id="quotationDoc">
+      <div class="q-sheet">
+        <?php if ($hasApprovedLetterhead): ?>
+            <img class="q-letterhead" src="<?= htmlspecialchars($approvedLetterheadUrl) ?>" alt="">
+        <?php endif; ?>
+        <div class="q-box">
 
-            <!-- 1. BRAND HEADER -->
+            <!-- Header for the plain layout (no letterhead) -->
             <div class="brand-header">
                 <table class="header-table">
                     <tr>
@@ -384,202 +337,246 @@ $docTitle = !empty($quotation['quotation_title']) ? $quotation['quotation_title'
                 </table>
             </div>
 
-            <!-- 2. COLORFUL TITLE & MSME STRIP -->
-            <div class="meta-strip">
-                <div class="meta-strip-title"><?= htmlspecialchars($docTitle) ?></div>
-                <div class="meta-strip-msme">
-                    MSME Reg No.: <?= htmlspecialchars($quotation['company_gst'] ? 'UDYAM-GJ-20-0035299' : 'UDYAM-GJ-20-0035299') ?> | Type: Small
+            <div class="q-title"><?= htmlspecialchars($docTitle) ?><span class="q-page-no"></span></div>
+
+            <!-- Customer and quotation details -->
+            <div class="q-parties">
+                <div class="q-party">
+                    <div class="q-label">Buyer (Bill to)</div>
+                    <div class="q-name"><?= htmlspecialchars($buyerFirm ?: '-') ?></div>
+                    <?php if ($buyerPerson !== '' && $buyerPerson !== $buyerFirm): ?>
+                        <div>Attn: <?= htmlspecialchars($buyerPerson) ?></div>
+                    <?php endif; ?>
+                    <div><?= nl2br(htmlspecialchars($buyerAddress)) ?></div>
+                    <?php if ($customerState !== '' || !empty($buyerPincode)): ?>
+                        <div><?= htmlspecialchars(implode(' - ', array_filter([$customerState, $buyerPincode]))) ?></div>
+                    <?php endif; ?>
+                    <?php if (!empty($customer['mobile_no'])): ?><div>Mobile: <?= htmlspecialchars($customer['mobile_no']) ?></div><?php endif; ?>
+                    <?php if ($buyerEmail !== ''): ?><div>Email: <?= htmlspecialchars($buyerEmail) ?></div><?php endif; ?>
+                    <div><strong>GSTIN/UIN: <?= htmlspecialchars($buyerGst ?: '-') ?></strong></div>
+                </div>
+                <div class="q-party">
+                    <div class="q-label">Consignee (Ship to)</div>
+                    <div class="q-name"><?= htmlspecialchars($buyerFirm ?: '-') ?></div>
+                    <div><?= nl2br(htmlspecialchars($shippingAddress)) ?></div>
+                </div>
+                <div>
+                    <table class="q-meta">
+                        <tr><td>Quotation No.</td><td><?= htmlspecialchars($quotationNo) ?></td></tr>
+                        <tr><td>Date</td><td><?= htmlspecialchars($quotationDate) ?></td></tr>
+                        <tr><td>Client Code</td><td><?= htmlspecialchars($clientCode) ?></td></tr>
+                        <tr><td>Sales Person</td><td><?= htmlspecialchars($salesPersonName) ?></td></tr>
+                        <tr><td>Transport By</td><td><?= htmlspecialchars($quotation['transport_by_name'] ?: '-') ?></td></tr>
+                        <tr><td>Transporter</td><td><?= htmlspecialchars($quotation['transporter_name'] ?: '-') ?></td></tr>
+                        <tr><td>Delivery</td><td><?= htmlspecialchars($quotation['delivery'] ?: '-') ?></td></tr>
+                    </table>
                 </div>
             </div>
 
-            <!-- 3. BUYER & QUOTATION DETAILS CARDS -->
-            <div class="info-cards-wrapper">
-                <table class="info-grid-table">
-                    <tr>
-                        <td class="buyer-box">
-                            <span class="section-tag">Customer</span>
-                            <div class="buyer-firm-name"><?= htmlspecialchars($buyerFirm ?: ($buyerPerson ?: '-')) ?></div>
-                            <?php if (!empty($buyerPerson) && $buyerPerson !== $buyerFirm): ?>
-                                <div class="buyer-contact-line"><strong>Attn:</strong> <?= htmlspecialchars($buyerPerson) ?></div>
-                            <?php endif; ?>
-                            <div class="buyer-contact-line"><?= nl2br(htmlspecialchars($buyerAddress ?: 'Rajkot, Gujarat, India')) ?></div>
-                            <?php if (!empty($buyerPincode)): ?>
-                                <div class="buyer-contact-line">PINCODE: <?= htmlspecialchars($buyerPincode) ?></div>
-                            <?php endif; ?>
-                            <?php if (!empty($buyerEmail)): ?>
-                                <div class="buyer-contact-line">Email: <?= htmlspecialchars($buyerEmail) ?></div>
-                            <?php endif; ?>
-                            <div>
-                                <span class="buyer-gstin-badge">GSTIN / UEN: <?= htmlspecialchars($buyerGst ?: '-') ?></span>
-                            </div>
-                        </td>
-
-                        <td class="quotation-meta-box">
-                            <span class="section-tag">Quotation Summary</span>
-                            <div class="meta-pill-row">
-                                <span class="meta-pill-label">Quotation No.</span>
-                                <span class="meta-pill-val"><?= htmlspecialchars($quotationNo) ?></span>
-                            </div>
-                            <div class="meta-pill-row">
-                                <span class="meta-pill-label">Quotation Date</span>
-                                <span class="meta-pill-val"><?= htmlspecialchars($quotationDate) ?></span>
-                            </div>
-                            <div class="meta-pill-row">
-                                <span class="meta-pill-label">Client Code</span>
-                                <span class="meta-pill-val"><?= htmlspecialchars($clientCode) ?></span>
-                            </div>
-                            <div class="meta-pill-row" style="margin-bottom: 0;">
-                                <span class="meta-pill-label">Sales Person</span>
-                                <span class="meta-pill-val"><?= htmlspecialchars($salesPersonName) ?></span>
-                            </div>
-                        </td>
-                    </tr>
-                </table>
-            </div>
-
-            <!-- 4. ITEMS TABLE (With Integrated HSN & GST Tax Breakdown) -->
-            <div class="table-wrapper">
-                <table class="items-table">
+            <!-- Items -->
+            <div class="q-items">
+                <table>
+                    <colgroup>
+                        <col style="width: 9mm">
+                        <col>
+                        <col style="width: 21mm">
+                        <col style="width: 21mm">
+                        <col style="width: 12mm">
+                        <col style="width: 15mm">
+                        <?php if ($showDiscount): ?>
+                            <col style="width: 20mm">
+                            <col style="width: 16mm">
+                        <?php endif; ?>
+                        <col style="width: 21mm">
+                        <col style="width: 28mm">
+                    </colgroup>
                     <thead>
                         <tr>
-                            <th style="width: 3.5%;">#</th>
-                            <th style="width: 6%;">Img</th>
-                            <th style="width: 19%; text-align: left; padding-left: 6px;">Description of Goods</th>
-                            <th style="width: 7.5%;">HSN/SAC</th>
-                            <th style="width: 7%;">Brand</th>
-                            <th style="width: 7%;">Price (₹)</th>
-                            <th style="width: 4.5%;">Qty</th>
-                            <th style="width: 6%;">Disc</th>
-                            <th style="width: 7%;">Rate (₹)</th>
-                            <th style="width: 10%;">Taxable Val</th>
-                            <?php if ($isGujarat): ?>
-                                <th style="width: 7%;">CGST<br><span style="font-size: 8.5px; font-weight: normal;">(Amt)</span></th>
-                                <th style="width: 7%;">SGST<br><span style="font-size: 8.5px; font-weight: normal;">(Amt)</span></th>
-                            <?php else: ?>
-                                <th style="width: 14%;">IGST<br><span style="font-size: 8.5px; font-weight: normal;">(Rate & Amt)</span></th>
+                            <th>Sr.</th>
+                            <th>Description of Goods</th>
+                            <th>HSN/SAC</th>
+                            <th>Brand</th>
+                            <th>GST %</th>
+                            <th>Qty</th>
+                            <?php if ($showDiscount): ?>
+                                <th>Price</th>
+                                <th>Disc.</th>
                             <?php endif; ?>
-                            <th style="width: 11%; text-align: right; padding-right: 6px;">Total (₹)</th>
+                            <th>Rate</th>
+                            <th>Amount (₹)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php 
-                        $sr = 1;
-                        $totalQty = 0;
-                        if (!empty($items)):
-                            foreach ($items as $it): 
-                                $totalQty += (float)$it['qty'];
-                                $pCode = !empty($it['pv_product_code']) ? $it['pv_product_code'] : ($it['product_code'] ?? '');
-                                $pName = $it['product_name'] ?: ($it['description'] ?: 'Product');
-                                $brandName = $it['brand_name'] ?: 'ARMOR FIRE';
-                                $qty = (float)$it['qty_nos'];
-                                $price = (float)($it['price'] ?? 0);
-                                $rate = (float)$it['rate'];
-                                $discPercent = (float)($it['discount_percentage'] ?? 0);
-                                $discFlat = (float)($it['discount_flat'] ?? 0);
-                                $taxableAmount = (float)($it['taxable_amount'] ?? ($it['amount'] ?? ($qty * $rate)));
-                                $hsn = !empty($it['hsn_code']) ? $it['hsn_code'] : (!empty($it['p_hsn']) ? $it['p_hsn'] : '84818020');
-                                $taxRate = (float)($it['tax_percentage'] ?? 18);
-                                $taxAmount = (float)($it['tax_amount'] ?? 0);
-                                $cgstRate = $taxRate / 2;
-                                $cgstAmount = $taxAmount / 2;
-                                $sgstRate = $taxRate / 2;
-                                $sgstAmount = $taxAmount / 2;
-                                $itemFinalTotal = $taxableAmount + $taxAmount;
-
-                                // Format discount text: percentage, flat, or -
-                                if ($discPercent > 0) {
-                                    $discText = $discPercent . '%';
-                                } elseif ($discFlat > 0) {
-                                    $discText = '₹' . number_format($discFlat, 2);
-                                } else {
-                                    $discText = '-';
-                                }
-
-                                $prodImgUrl = '';
-                                if (!empty($it['product_image']) && file_exists(BASE_PATH . '/uploads/product/' . $it['product_image'])) {
-                                    $prodImgUrl = SITE_URL . 'uploads/product/' . $it['product_image'];
-                                }
-                        ?>
-                            <tr>
-                                <td class="text-center" style="font-weight: 700; color: #64748b;"><?= $sr++ ?></td>
-                                <td class="text-center">
-                                    <div class="item-thumb-box">
-                                        <?php if (!empty($prodImgUrl)): ?>
-                                             <img src="<?= htmlspecialchars($prodImgUrl) ?>" alt="Product" class="item-thumb">
-                                        <?php else: ?>
-                                            <span style="font-size: 8px; color: #94a3b8;">N/A</span>
-                                        <?php endif; ?>
+                        <?php $totalNos = 0; foreach ($items as $i => $it): $totalNos += (float)$it['qty_nos']; ?>
+                            <tr class="q-row">
+                                <td class="c"><?= $i + 1 ?></td>
+                                <td>
+                                    <?php if ($it['image_url'] !== ''): ?><img class="q-thumb" src="<?= htmlspecialchars($it['image_url']) ?>" alt=""><?php endif; ?>
+                                    <div class="q-desc">
+                                        <strong><?= htmlspecialchars($it['product_name'] ?: ($it['description'] ?: 'Product')) ?></strong>
+                                        <?php if (!empty($it['variant_name'])): ?><br><?= htmlspecialchars($it['variant_name']) ?><?php endif; ?>
                                     </div>
                                 </td>
-                                <td class="text-left" style="padding-left: 8px;">
-                                    <strong style="color: #0f172a;"><?= htmlspecialchars($pName) ?></strong>
-                                    <?php if (!empty($it['variant_name'])): ?>
-                                        <span style="color: #64748b; font-size: 10px;">(<?= htmlspecialchars($it['variant_name']) ?>)</span>
-                                    <?php endif; ?>
-                                </td>
-                                <td class="text-center" style="font-weight: 600; color: #334155;"><?= htmlspecialchars($hsn) ?></td>
-                                <td class="text-center"><span style="font-weight: 600; color: var(--theme-primary);"><?= htmlspecialchars($brandName) ?></span></td>
-                                <td class="text-right"><?= number_format($price, 2) ?></td>
-                                <td class="text-center" style="font-weight: 700;"><?= $qty ?></td>
-                                <td class="text-center"><?= htmlspecialchars($discText) ?></td>
-                                <td class="text-right"><?= number_format($rate, 2) ?></td>
-                                <td class="text-right" style="font-weight: 600;"><?= number_format($taxableAmount, 2) ?></td>
-                                <?php if ($isGujarat): ?>
-                                    <td class="text-right" style="font-size: 10px;">
-                                        <span style="color: #64748b; font-size: 9px;"><?= $cgstRate ?>%:</span> <?= number_format($cgstAmount, 2) ?>
-                                    </td>
-                                    <td class="text-right" style="font-size: 10px;">
-                                        <span style="color: #64748b; font-size: 9px;"><?= $sgstRate ?>%:</span> <?= number_format($sgstAmount, 2) ?>
-                                    </td>
-                                <?php else: ?>
-                                    <td class="text-right" style="font-size: 10px;">
-                                        <span style="color: #64748b; font-size: 9px;"><?= $taxRate ?>%:</span> <?= number_format($taxAmount, 2) ?>
-                                    </td>
+                                <td class="c"><?= htmlspecialchars($it['hsn_code'] ?: ($it['p_hsn'] ?: '84818020')) ?></td>
+                                <td class="c"><?= htmlspecialchars($it['brand_name'] ?: 'ARMOR FIRE') ?></td>
+                                <td class="c"><?= $gstOn ? $num($it['tax_percentage']) . '%' : '-' ?></td>
+                                <td class="r"><strong><?= $num($it['qty_nos']) ?></strong></td>
+                                <?php if ($showDiscount): ?>
+                                    <td class="r"><?= $money($it['price']) ?></td>
+                                    <td class="r"><?= (float)$it['discount_percentage'] > 0 ? $num($it['discount_percentage']) . '%' : ((float)$it['discount_flat'] > 0 ? $money($it['discount_flat']) : '-') ?></td>
                                 <?php endif; ?>
-                                <td class="text-right nowrap" style="font-weight: 700; color: #0f172a; padding-right: 5px;"><?= number_format($itemFinalTotal, 2) ?></td>
+                                <td class="r"><?= $money($it['rate']) ?></td>
+                                <td class="r"><strong><?= $money($it['taxable_amount']) ?></strong></td>
                             </tr>
-                        <?php 
-                            endforeach;
-                        ?>
-                            <!-- Subtotal / Summary Row inside Items Table -->
-                            <tr style="background: #f8fafc; font-weight: 700; border-top: 1.5px solid #cbd5e1;">
-                                <td colspan="6" class="text-center" style="color: #0f172a; text-transform: uppercase; font-size: 10.5px;">Total</td>
-                                <td class="text-center"><?= $totalQty ?></td>
-                                <td colspan="2"></td>
-                                <td class="text-right nowrap">₹&nbsp;<?= number_format($totalTaxableVal, 2) ?></td>
-                                <?php if ($isGujarat): ?>
-                                    <td class="text-right nowrap">₹&nbsp;<?= number_format($totalGstVal / 2, 2) ?></td>
-                                    <td class="text-right nowrap">₹&nbsp;<?= number_format($totalGstVal / 2, 2) ?></td>
-                                <?php else: ?>
-                                    <td class="text-right nowrap">₹&nbsp;<?= number_format($totalGstVal, 2) ?></td>
-                                <?php endif; ?>
-                                <td class="text-right nowrap" style="padding-right: 5px; color: var(--theme-primary);">₹&nbsp;<?= number_format($totalTaxableVal + $totalGstVal, 2) ?></td>
-                            </tr>
-                        <?php
-                        else: 
-                        ?>
-                            <tr>
-                                <td colspan="<?= $isGujarat ? 13 : 12 ?>" class="text-center" style="padding: 20px; color: #64748b;">No products added to this quotation.</td>
-                            </tr>
-                        <?php endif; ?>
+                        <?php endforeach; ?>
+                        <tr class="q-fill"><?= str_repeat('<td></td>', $showDiscount ? 10 : 8) ?></tr>
                     </tbody>
+                    <tfoot>
+                        <tr>
+                            <td></td>
+                            <td class="r">Total</td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td class="r"><?= $num($totalNos) ?></td>
+                            <?php if ($showDiscount): ?><td></td><td></td><?php endif; ?>
+                            <td></td>
+                            <td class="r"><?= $money($itemsTotal) ?></td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
 
-            <!-- 5. TERMS & BANK (LEFT) + TOTALS TABLE (RIGHT) -->
-            <div class="bottom-split-section">
-                <table class="bottom-grid-table">
-                    <tr>
-                        <td class="bottom-left-col">
-                            <!-- Amount in words -->
-                            <div class="amount-words-card">
-                                <div class="amount-words-lbl">Grand Total In Words:</div>
-                                <div class="amount-words-val"><?= htmlspecialchars($grandTotalInWords) ?></div>
-                            </div>
+            <!-- Tax summary and totals -->
+            <div class="q-split q-end">
+                <div>
+                    <table class="q-tax">
+                        <thead>
+                            <tr>
+                                <th>HSN/SAC</th>
+                                <th>Taxable Value</th>
+                                <?php if ($isGujarat): ?>
+                                    <th>CGST</th>
+                                    <th>SGST</th>
+                                <?php else: ?>
+                                    <th>IGST</th>
+                                <?php endif; ?>
+                                <th>Total Tax</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($taxSummary as $t): ?>
+                                <tr>
+                                    <td class="c"><?= htmlspecialchars($t['hsn']) ?></td>
+                                    <td class="r"><?= $money($t['taxable']) ?></td>
+                                    <?php if ($isGujarat): ?>
+                                        <td class="r"><?= $num($t['rate'] / 2) ?>% : <?= $money($t['tax'] / 2) ?></td>
+                                        <td class="r"><?= $num($t['rate'] / 2) ?>% : <?= $money($t['tax'] / 2) ?></td>
+                                    <?php else: ?>
+                                        <td class="r"><?= $num($t['rate']) ?>% : <?= $money($t['tax']) ?></td>
+                                    <?php endif; ?>
+                                    <td class="r"><?= $money($t['tax']) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td class="r">Total</td>
+                                <td class="r"><?= $money($finalTaxable) ?></td>
+                                <?php if ($isGujarat): ?>
+                                    <td class="r"><?= $money($totalTax / 2) ?></td>
+                                    <td class="r"><?= $money($totalTax / 2) ?></td>
+                                <?php else: ?>
+                                    <td class="r"><?= $money($totalTax) ?></td>
+                                <?php endif; ?>
+                                <td class="r"><?= $money($totalTax) ?></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div class="q-totals-cell">
+                    <table class="q-totals">
+                        <?php
+                        $cashDiscount = (float)$quotation['cash_discount_amount'];
+                        $extraDiscount = (float)$quotation['additional_discount_amount'];
+                        $totalLines = [['Total Amount', $itemsTotal]];
+                        if ($cashDiscount > 0) $totalLines[] = ['Less: Cash Discount (' . $num($quotation['cash_discount_percent']) . '%)', -$cashDiscount];
+                        if ($extraDiscount > 0) $totalLines[] = ['Less: Additional Discount (' . $num($quotation['additional_discount_percent']) . '%)', -$extraDiscount];
+                        if ($cashDiscount > 0 || $extraDiscount > 0) $totalLines[] = ['Taxable Amount', $finalTaxable];
+                        if ($isGujarat) {
+                            $totalLines[] = ['CGST', $totalTax / 2];
+                            $totalLines[] = ['SGST', $totalTax / 2];
+                        } else {
+                            $totalLines[] = ['IGST', $totalTax];
+                        }
+                        if ((float)$quotation['tcs_amount'] > 0) $totalLines[] = ['TCS', $quotation['tcs_amount']];
+                        $totalLines[] = ['Round Off', $quotation['round_off']];
+                        foreach ($totalLines as [$label, $value]):
+                        ?>
+                            <tr><td><?= htmlspecialchars($label) ?></td><td class="r"><?= $money($value) ?></td></tr>
+                        <?php endforeach; ?>
+                        <tr class="q-grand"><td>Grand Total</td><td class="r">₹ <?= $money($grandTotal) ?></td></tr>
+                    </table>
+                </div>
+            </div>
+            <div class="q-words q-end">Amount Chargeable (in words): <strong>INR <?= htmlspecialchars($grandTotalInWords) ?></strong></div>
 
-                            <!-- Bank Details -->
-                            <div class="bank-card">
-                                <div class="bank-card-title">Bank Details:</div>
+            <!-- Terms, bank details and remarks -->
+            <?php
+            $rawRemark = trim($quotation['remark'] ?? '');
+            $plainRemark = trim(strip_tags($rawRemark));
+            if ($rawRemark !== '' && ($plainRemark !== '' || strpos($rawRemark, '<img') !== false)):
+                // Clean up rich text formatting if from Quill editor
+                if (strpos($rawRemark, '<') !== false && strpos($rawRemark, '>') !== false) {
+                    $remarkHtml = $rawRemark;
+                } else {
+                    $remarkHtml = nl2br(htmlspecialchars($rawRemark));
+                }
+            endif;
+            ?>
+            <div class="q-notes q-end">
+                <div>
+                    <div class="q-note">
+                        <div class="q-head">Terms &amp; Conditions</div>
+                                <ul>
+                                <?php 
+                                $tcContent = trim($quotation['terms_conditions_content'] ?? '');
+                                if (!empty($tcContent)): 
+                                    $stripped = strip_tags($tcContent, '<p><li><br>');
+                                    $rawPoints = preg_split('/(<p[^>]*>|<\/p>|<li[^>]*>|<\/li>|<br\s*\/?>)/i', $stripped, -1, PREG_SPLIT_NO_EMPTY);
+                                    $cleanPoints = [];
+                                    foreach ($rawPoints as $pt) {
+                                        $pt = trim(html_entity_decode(strip_tags($pt)));
+                                        $pt = ltrim($pt, "•· \t\n\r\0\x0B"); // Remove manual bullet character so CSS bullet handles it identically
+                                        if ($pt !== '') $cleanPoints[] = $pt;
+                                    }
+                                    if (empty($cleanPoints)) {
+                                        $cleanPoints = [strip_tags($tcContent)];
+                                    }
+                                    foreach ($cleanPoints as $pt):
+                                ?>
+                                    <li><?= htmlspecialchars($pt) ?></li>
+                                <?php 
+                                    endforeach;
+                                else: 
+                                ?>
+                                    <li>All Rates are Ex Factory.</li>
+                                    <li>GST Applicable Extra as per norms.</li>
+                                    <li>Freight Charges Applicable Extra.</li>
+                                    <li>Payment Terms : Advance</li>
+                                    <li>All Disputes subject to Rajkot Jurisdiction.</li>
+                                <?php endif; ?>
+                                </ul>
+
+                        <strong>Quotation Offer Validity: 7 Days (Gun Metal Products valid for 3 days only)</strong>
+                    </div>
+                    <?php if (!empty($quotation['document_footer_details'])): ?>
+                        <div class="q-note" style="white-space: pre-line;"><?= htmlspecialchars($quotation['document_footer_details']) ?></div>
+                    <?php endif; ?>
+                </div>
+                <div>
+                    <div class="q-note">
+                        <div class="q-head">Company's Bank Details</div>
                                 <?php if (!empty($bankDetailsRaw)): ?>
                                     <div class="bank-content-wrap">
                                         <?php 
@@ -603,158 +600,28 @@ $docTitle = !empty($quotation['quotation_title']) ? $quotation['quotation_title'
                                     <div class="bank-line"><strong>IFSC Code:</strong> ICIC0002191</div>
                                     <div class="bank-line"><strong>Branch:</strong> UNIVERSITY ROAD, RAJKOT</div>
                                 <?php endif; ?>
-                            </div>
-
-                            <!-- Terms and Condition List -->
-                            <div class="terms-card">
-                                <div class="terms-card-title">Terms & Conditions:</div>
-                                <ul class="terms-list-wrap">
-                                <?php 
-                                $tcContent = trim($quotation['terms_conditions_content'] ?? '');
-                                if (!empty($tcContent)): 
-                                    $stripped = strip_tags($tcContent, '<p><li><br>');
-                                    $rawPoints = preg_split('/(<p[^>]*>|<\/p>|<li[^>]*>|<\/li>|<br\s*\/?>)/i', $stripped, -1, PREG_SPLIT_NO_EMPTY);
-                                    $cleanPoints = [];
-                                    foreach ($rawPoints as $pt) {
-                                        $pt = trim(html_entity_decode(strip_tags($pt)));
-                                        $pt = ltrim($pt, "•· \t\n\r\0\x0B"); // Remove manual bullet character so CSS bullet handles it identically
-                                        if ($pt !== '') $cleanPoints[] = $pt;
-                                    }
-                                    if (empty($cleanPoints)) {
-                                        $cleanPoints = [strip_tags($tcContent)];
-                                    }
-                                    foreach ($cleanPoints as $pt):
-                                ?>
-                                    <li class="term-item"><?= htmlspecialchars($pt) ?></li>
-                                <?php 
-                                    endforeach;
-                                else: 
-                                ?>
-                                    <li class="term-item">All Rates are Ex Factory.</li>
-                                    <li class="term-item">GST Applicable Extra as per norms.</li>
-                                    <li class="term-item">Freight Charges Applicable Extra.</li>
-                                    <li class="term-item">Payment Terms : Advance</li>
-                                    <li class="term-item">All Disputes subject to Rajkot Jurisdiction.</li>
-                                <?php endif; ?>
-                                </ul>
-
-                                <div class="validity-pill">
-                                    Quotation Offer Validity: 7 Days (Gun Metal Products valid for 3 days only)
-                                </div>
-                            </div>
-                        </td>
-
-                        <td class="bottom-right-col">
-                            <div class="totals-card">
-                                <table class="totals-table">
-                                    <tr>
-                                        <td class="td-label">Discount (<?= (float)($quotation['cash_discount_percent'] ?? 0) ?>%)</td>
-                                        <td class="td-val">₹ <?= number_format((float)($quotation['cash_discount_amount'] ?? 0), 2) ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="td-label">Sub Total</td>
-                                        <td class="td-val">₹ <?= number_format((float)($quotation['sub_total'] ?? $totalTaxableVal), 2) ?></td>
-                                    </tr>
-                                    <tr>
-                                        <td class="td-label">Total Taxable Amount</td>
-                                        <td class="td-val">₹ <?= number_format((float)($quotation['total_taxable'] ?? $totalTaxableVal), 2) ?></td>
-                                    </tr>
-                                    <?php if ($isGujarat): ?>
-                                        <tr>
-                                            <td class="td-label">CGST Amount</td>
-                                            <td class="td-val">₹ <?= number_format((float)($quotation['total_tax'] ?? $totalGstVal) / 2, 2) ?></td>
-                                        </tr>
-                                        <tr>
-                                            <td class="td-label">SGST Amount</td>
-                                            <td class="td-val">₹ <?= number_format((float)($quotation['total_tax'] ?? $totalGstVal) / 2, 2) ?></td>
-                                        </tr>
-                                    <?php else: ?>
-                                        <tr>
-                                            <td class="td-label">IGST Amount</td>
-                                            <td class="td-val">₹ <?= number_format((float)($quotation['total_tax'] ?? $totalGstVal), 2) ?></td>
-                                        </tr>
-                                    <?php endif; ?>
-                                    <tr>
-                                        <td class="td-label">Round Off</td>
-                                        <td class="td-val">₹ <?= number_format((float)($quotation['round_off'] ?? 0), 2) ?></td>
-                                    </tr>
-                                    <tr class="grand-row">
-                                        <td style="color: #fff;">Grand Total</td>
-                                        <td class="td-val" style="color: #fff;">₹ <?= number_format($grandTotal, 2) ?></td>
-                                    </tr>
-                                </table>
-                            </div>
-
-                            <?php 
-                            $rawRemark = trim($quotation['remark'] ?? '');
-                            $plainRemark = trim(strip_tags($rawRemark));
-                            if ($rawRemark !== '' && ($plainRemark !== '' || strpos($rawRemark, '<img') !== false)): 
-                                // Clean up rich text formatting if from Quill editor
-                                if (strpos($rawRemark, '<') !== false && strpos($rawRemark, '>') !== false) {
-                                    $remarkHtml = $rawRemark;
-                                } else {
-                                    $remarkHtml = nl2br(htmlspecialchars($rawRemark));
-                                }
-                            ?>
-                                <div class="remarks-card">
-                                    <div class="remarks-card-title">Remarks:</div>
-                                    <div class="remarks-card-body"><?= $remarkHtml ?></div>
-                                </div>
-                            <?php endif; ?>
-
-                            <div class="contact-person-strip" style="margin-top: 10px; font-size: 10.5px; color: var(--clr-text-muted); line-height: 1.4;">
-                                <div>Contact Person: <strong style="color: var(--theme-primary);"><?= htmlspecialchars($salesPersonName) ?></strong></div>
-                                <div>Edited By: <strong style="color: var(--clr-text-dark);"><?= htmlspecialchars($editedByName) ?></strong></div>
-                            </div>
-                        </td>
-                    </tr>
-                </table>
+                    </div>
+                    <?php if (!empty($remarkHtml)): ?>
+                        <div class="q-note"><div class="q-head">Remarks</div><?= $remarkHtml ?></div>
+                    <?php endif; ?>
+                </div>
             </div>
 
-            <!-- 7. FOOTER SECTION -->
-            <div class="footer-section">
-                <table class="footer-table">
-                    <tr>
-                        <td class="footer-notes">
-                            <?php if (!empty($quotation['document_footer_details'])): ?>
-                                <div style="white-space: pre-line; line-height: 1.5; font-size: 10.5px;">
-                                    <?= htmlspecialchars($quotation['document_footer_details']) ?>
-                                </div>
-                            <?php else: ?>
-                                <strong style="color: #0f172a;">Terms & Conditions:</strong><br>
-                                1. Goods once sold will not be taken back.<br>
-                                2. Interest @18% p.a. will be charged if payment is not received within due date.<br>
-                                3. Our responsibility ceases as soon as the goods leave our premises.<br>
-                                4. Above Rates are Ex-Factory rates. G.S.T. & FREIGHT CHARGES EXTRA.<br>
-                                <span style="font-style: italic;">*Subject to RAJKOT Jurisdiction only. E.&O.E.*</span>
-                            <?php endif; ?>
-                        </td>
-                        <td class="footer-sign-cell">
-                            <div class="company-auth-title">For, <?= htmlspecialchars($quotation['company_name'] ?: 'ARMOR STEEL INDUSTRIES PRIVATE LIMITED') ?></div>
-                            <div class="sign-line">(Authorised Signatory)</div>
-                        </td>
-                    </tr>
-                </table>
+            <div class="q-sign q-end">
+                <div>
+                    <div>Contact Person: <strong><?= htmlspecialchars($salesPersonName) ?></strong></div>
+                    <div>Prepared By: <strong><?= htmlspecialchars($editedByName) ?></strong></div>
+                    <div>E. &amp; O.E.</div>
+                </div>
+                <div>
+                    <strong>For, <?= htmlspecialchars($quotation['company_name'] ?: 'ARMOR STEEL INDUSTRIES PRIVATE LIMITED') ?></strong>
+                    <span>Authorised Signatory</span>
+                </div>
             </div>
-
         </div>
+      </div>
     </div>
 
-    <?php if ($hasApprovedLetterhead): ?>
-    <script>
-        function toggleLetterheadMode() {
-            var container = document.getElementById('quotationPageContainer');
-            var txt = document.getElementById('toggleLetterheadTxt');
-            if (container.classList.contains('with-letterhead-bg')) {
-                container.classList.remove('with-letterhead-bg');
-                txt.textContent = 'Show Letterhead';
-            } else {
-                container.classList.add('with-letterhead-bg');
-                txt.textContent = 'Hide Letterhead';
-            }
-        }
-    </script>
-    <?php endif; ?>
-
+    <script src="<?= SITE_URL ?>assets/js/quotation-print.js?v=<?= filemtime(BASE_PATH . '/assets/js/quotation-print.js') ?>"></script>
 </body>
 </html>
