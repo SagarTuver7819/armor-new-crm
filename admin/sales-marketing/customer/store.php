@@ -248,11 +248,7 @@ if ($mobile_no === '') {
     exit;
 }
 
-if ($email === '') {
-    $response['message'] = 'Email address is required.';
-    echo json_encode($response);
-    exit;
-} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
     $response['message'] = 'Please enter a valid email address.';
     echo json_encode($response);
     exit;

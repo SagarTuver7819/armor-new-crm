@@ -235,7 +235,7 @@ include BASE_PATH . '/component/breadcrumb.php';
 
                         <div class="col-lg-2 col-md-6 col-sm-12">
                             <div class="mb-1">
-                                <label class="form-label">Email <span class="text-danger">*</span></label>
+                                <label class="form-label">Email</label>
                                 <input type="email" name="email" id="email" class="form-control" placeholder="Enter Email"
                                     value="<?= htmlspecialchars($customer['email'] ?? '') ?>">
                             </div>
@@ -1071,7 +1071,6 @@ include BASE_PATH . '/include/footer.php';
                     maxlength: 10
                 },
                 email: {
-                    required: true,
                     email: true
                 },
                 gst_no: {
@@ -1126,7 +1125,6 @@ include BASE_PATH . '/include/footer.php';
                     maxlength: "Mobile number must be 10 digits"
                 },
                 email: {
-                    required: "Please enter email address",
                     email: "Please enter a valid email address"
                 },
                 gst_no: {

@@ -892,7 +892,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'sample_customer_excel') {
     $xlsxBinary = armor_build_customer_sample_xlsx(
         $sampleHeaders,
         $sampleRows,
-        ['Sales Person', 'Customer Company Name', 'Company Owner Name', 'Mobile No', 'Email']
+        ['Sales Person', 'Customer Company Name', 'Company Owner Name', 'Mobile No']
     );
     if ($xlsxBinary !== false) {
         $filename = 'Customer_Import_Sample_' . date('Y-m-d') . '.xlsx';
@@ -975,7 +975,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'sample_customer_excel') {
                     <th class="head-normal" style="width: 180px;">Date of Marriage Anniversary</th>
                     <th class="head-normal" style="width: 140px;">GST No</th>
                     <th class="head-red" style="width: 120px;">Mobile No</th>
-                    <th class="head-red" style="width: 180px;">Email</th>
+                    <th class="head-normal" style="width: 180px;">Email</th>
                     <th class="head-normal" style="width: 160px;">Category</th>
                     <th class="head-normal" style="width: 110px;">Client Code</th>
                     <th class="head-normal" style="width: 110px;">Turnover</th>
@@ -2071,7 +2071,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
             // 2. Customer Company Name (required)
             // 3. Company Owner Name (required)
             // 4. Mobile No (required)
-            // 5. Email (required & valid email format)
+            // 5. Email (optional, but must be a valid format)
             // -------------------------------------------------------------
 
             // 1. Sales Person (must exist in users table with 'Sales Person' designation)
@@ -2104,12 +2104,8 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                 continue;
             }
 
-            // 5. Email (required and must be valid format)
-            if ($email === '') {
-                $errors[] = "Row #" . ($i + 1) . ": Email is required. Row skipped.";
-                $skippedCount++;
-                continue;
-            } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            // 5. Email (optional, but must be a valid format)
+            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $errors[] = "Row #" . ($i + 1) . ": Email '" . htmlspecialchars($email) . "' is invalid. Row skipped.";
                 $skippedCount++;
                 continue;
@@ -2213,7 +2209,7 @@ if (isset($_POST['action']) && $_POST['action'] === 'import_customer_excel') {
                             marriage_anniversary_date = $anniversarySql,
                             gst_no = '$gstEsc',
                             mobile_no = '$mobileEsc',
-                            email = '$emailEsc',
+                            email = IF('$emailEsc' = '', email, '$emailEsc'), -- a blank cell keeps the saved email
                             cc_email = '$ccEmailEsc',
                             turnover = '$turnoverEsc',
                             turnover_year = '$turnoverYrEsc',

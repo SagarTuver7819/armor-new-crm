@@ -418,7 +418,7 @@ $(document).ready(function () {
         } else if (tbl === 'customer' || module === 'customer') {
             $('#importActionName').val('import_customer_excel');
             $('#btnDownloadSampleExcel').attr('href', SITE_URL + 'component/common.php?action=sample_customer_excel');
-            noteHtml = '<strong>Note:</strong> Red columns are mandatory: Sales Person, Customer Company Name, Company Owner Name, Mobile No and Email. Dates must be DD-MM-YYYY. Image is optional and is not imported from Excel. After editing the sample in Excel, save it as .xlsx and import that file.';
+            noteHtml = '<strong>Note:</strong> Red columns are mandatory: Sales Person, Customer Company Name, Company Owner Name and Mobile No. Dates must be DD-MM-YYYY. Image is optional and is not imported from Excel. After editing the sample in Excel, save it as .xlsx and import that file.';
         }
 
         $('#commonImportExcelModal .alert-warning div').html(noteHtml);
