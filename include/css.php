@@ -125,6 +125,8 @@ $themeBrandColor = ['r' => $bR, 'g' => $bG, 'b' => $bB, 'hex' => APP_PRIMARY_COL
 
   <link href="<?= SITE_URL ?>assets/libs/sansation/sansation.css"
     rel="stylesheet">
+  <!-- System font: Goldman (same as Armor ERP), Sansation as fallback -->
+  <link rel="stylesheet" href="<?= SITE_URL ?>assets/libs/goldman/goldman.css?v=<?= @filemtime(BASE_PATH . '/assets/libs/goldman/goldman.css') ?>">
   <link rel="stylesheet" href="<?= SITE_URL ?>assets/css/index.css">
   <link rel="stylesheet" href="<?= SITE_URL ?>assets/css/data-tables.css">
   <link rel="stylesheet" href="<?= SITE_URL ?>assets/css/form-select.css">

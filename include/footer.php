@@ -1,4 +1,5 @@
 </main>
+<script src="<?= SITE_URL ?>assets/js/erp-titles.js?v=<?= @filemtime(BASE_PATH . '/assets/js/erp-titles.js') ?>"></script>
 <div class="toast-container position-fixed top-0 end-0 p-3">
   <div id="commonToast"
     class="toast border-0 shadow-lg" role="alert" aria-live="assertive" aria-atomic="true">

@@ -42,6 +42,7 @@ if (!empty($settingLogoRow['favicon'])) {
   <title>Login | Armor CRM</title>
   <link rel="icon" href="<?= htmlspecialchars($faviconSrc) ?>">
   <link href="<?= SITE_URL ?>assets/libs/sansation/sansation.css" rel="stylesheet">
+  <link href="<?= SITE_URL ?>assets/libs/goldman/goldman.css?v=<?= @filemtime(BASE_PATH . '/assets/libs/goldman/goldman.css') ?>" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
   <link rel="stylesheet" href="<?= SITE_URL ?>assets/css/login.css?v=<?= filemtime(BASE_PATH . '/assets/css/login.css') ?>">
 </head>

@@ -1,0 +1,45 @@
+/* Goldman (OFL), self-hosted. Closest full alphabet to the Armor logo lettering.
+   Every weight uses the regular cut: the bold cut (goldman-700.woff2) looks too dark in tables and forms.
+   size-adjust sets the text size for each screen width:
+     Goldman          normal pages, forms, menus, small tables
+     Goldman Compact  tables with 9 or more columns   (chosen in assets/css/erp-theme.css)
+     Goldman Dense    tables with 14 or more columns  (chosen in assets/css/erp-theme.css) */
+
+/* Desktop, 1600px to 2199px */
+@font-face { font-family: 'Goldman'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 100%; src: url(goldman-400.woff2) format('woff2'); }
+@font-face { font-family: 'Goldman Compact'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 94%; src: url(goldman-400.woff2) format('woff2'); }
+@font-face { font-family: 'Goldman Dense'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 88%; src: url(goldman-400.woff2) format('woff2'); }
+
+/* Laptop */
+@media (max-width: 1599.98px) {
+  @font-face { font-family: 'Goldman'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 96%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Compact'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 90%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Dense'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 85%; src: url(goldman-400.woff2) format('woff2'); }
+}
+
+/* Tablet and small laptop */
+@media (max-width: 1199.98px) {
+  @font-face { font-family: 'Goldman'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 93%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Compact'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 88%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Dense'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 84%; src: url(goldman-400.woff2) format('woff2'); }
+}
+
+/* Mobile */
+@media (max-width: 767.98px) {
+  @font-face { font-family: 'Goldman'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 90%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Compact'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 86%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Dense'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 82%; src: url(goldman-400.woff2) format('woff2'); }
+}
+
+/* Very large screen */
+@media (min-width: 2200px) {
+  @font-face { font-family: 'Goldman'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 108%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Compact'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 102%; src: url(goldman-400.woff2) format('woff2'); }
+  @font-face { font-family: 'Goldman Dense'; font-style: normal; font-weight: 400 900; font-display: swap; size-adjust: 96%; src: url(goldman-400.woff2) format('woff2'); }
+}
+
+/* Bold cut, only for the animated page headings (assets/css/erp-theme.css) */
+@font-face { font-family: 'Goldman Title'; font-style: normal; font-weight: 400 900; font-display: swap; src: url(goldman-700.woff2) format('woff2'); }
+
+/* Letters drawn from the company logo, only for the company name. Only has: A D E I L M N O P R S T U V */
+@font-face { font-family: 'Armor Logo'; font-weight: 400 700; font-display: swap; src: url(armor-logo.otf) format('opentype'); }

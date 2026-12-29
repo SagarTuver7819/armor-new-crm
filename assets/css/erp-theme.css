@@ -6,7 +6,15 @@
     --erp-primary: #e31c23;
     --erp-secondary: #c4161c;
     --erp-primary-rgb: 227, 28, 35;
+    --erp-font: "Goldman", "Sansation", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    --bs-font-sans-serif: var(--erp-font);
 }
+
+/* ---------- Font ---------- */
+/* Wide tables get a smaller cut so their columns still fit. Sizes are in goldman.css. */
+table:has(thead th:nth-child(9)) { --erp-font: "Goldman Compact", "Sansation", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; }
+table:has(thead th:nth-child(14)) { --erp-font: "Goldman Dense", "Sansation", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; }
+table { font-family: var(--erp-font); }
 
 [data-bs-theme=light] body { background-color: #f8f9fa; }
 
@@ -78,16 +86,69 @@
 /* ---------- Workspace dashboard ---------- */
 .workspace-header { margin-bottom: 40px; }
 .workspace-title {
+    font-family: 'Armor Logo', var(--erp-font);
     font-weight: 700;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.01em;
     color: #1a1a1a;
-    font-size: clamp(1rem, 2.15vw, 1.75rem);
-    margin-bottom: 5px;
+    font-size: clamp(1.1rem, 2.1vw, 2.3rem);
+    margin-bottom: 8px;
+    white-space: nowrap;
 }
+@media (max-width: 767.98px) { .workspace-title { font-size: 1.35rem; white-space: normal; } }
 .workspace-subtitle {
-    color: var(--erp-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    color: #141414;
     font-size: clamp(0.7rem, 1.2vw, 0.88rem);
     letter-spacing: 0.28em;
+}
+[data-bs-theme=dark] .workspace-subtitle { color: var(--bs-body-color); }
+.workspace-subtitle .et-red { color: var(--erp-primary); }
+/* Red lines on both sides of the sub title */
+.workspace-subtitle::before,
+.workspace-subtitle::after {
+    content: '';
+    flex: 0 1 70px;
+    height: 3px;
+    border-radius: 3px;
+    background: linear-gradient(to right, transparent, var(--erp-primary));
+}
+.workspace-subtitle::after { background: linear-gradient(to left, transparent, var(--erp-primary)); }
+
+/* ---------- Animated headings (letters are split in assets/js/erp-titles.js) ---------- */
+.et-word { display: inline-block; white-space: nowrap; }
+.et-ch { display: inline-block; animation: etWave 0.7s ease-in-out backwards; }
+.erp-title .et-red { --face: linear-gradient(to bottom, #f0353c 15%, #e31c23 50%, #b9141a 88%); }
+.erp-title .et-steel { --face: linear-gradient(to bottom, #2b2b2b 15%, #000000 55%); }
+[data-bs-theme=dark] .erp-title .et-steel { --face: linear-gradient(to bottom, #ffffff 15%, #cbd5e1 88%); }
+.erp-title .et-ch {
+    background-image: linear-gradient(105deg, transparent 42%, #ffffff 50%, transparent 58%), var(--face);
+    background-size: 400% 100%, 100% 100%;
+    background-position: 100% 0, 0 0;
+    background-repeat: no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: etWave 0.7s ease-in-out backwards, etShine 5s linear infinite;
+}
+.breadcrumb-item.erp-title,
+.setup-header-title.erp-title {
+    font-family: 'Goldman Title', var(--erp-font);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+/* em, so small headings move less than the company name */
+@keyframes etWave {
+    0% { opacity: 0; transform: translateY(0); }
+    35% { opacity: 1; transform: translateY(-0.4em); }
+    70% { opacity: 1; transform: translateY(0.2em); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes etShine {
+    0%, 40% { background-position: 100% 0, 0 0; }
+    52%, 100% { background-position: 0% 0, 0 0; }
 }
 .workspace-back-btn {
     background: #fff;
@@ -128,13 +189,32 @@
     padding: 30px;
     min-height: 0;
     box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
-    transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
-    animation: erpFadeInUp 0.6s ease-out backwards;
+    transition: transform 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+    animation: erpFadeInUp 0.45s ease-out backwards;
 }
-.workspace-module-card:hover {
-    transform: translateY(-10px);
+/* One layer, two backgrounds: the bottom line and the shine band */
+.workspace-module-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+        linear-gradient(to right, #e31c23, #ff6b6b),
+        linear-gradient(110deg, transparent 42%, rgba(var(--erp-primary-rgb), 0.13) 50%, transparent 58%);
+    background-repeat: no-repeat;
+    background-size: 0 4px, 300% 100%;
+    background-position: left bottom, 100% 0;
+}
+.workspace-module-card:is(:hover, :focus-visible)::before {
+    background-size: 100% 4px, 300% 100%;
+    background-position: left bottom, 0 0;
+    transition: background-size 0.4s ease, background-position 0.8s ease;
+}
+.workspace-module-card:is(:hover, :focus-visible) {
+    transform: translateY(-8px);
     border-color: var(--erp-primary);
-    box-shadow: 0 20px 40px rgba(var(--erp-primary-rgb), 0.12);
+    box-shadow: 0 18px 36px rgba(var(--erp-primary-rgb), 0.18);
 }
 .workspace-module-icon-box {
     width: 65px;
@@ -142,27 +222,34 @@
     border-radius: 18px;
     margin-bottom: 15px;
     box-shadow: 0 5px 15px rgba(0, 0, 0, 0.08);
-    transition: all 0.3s ease;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    animation: erpIconBounce 0.9s 0.1s backwards;
 }
 .workspace-module-icon-box svg { width: 26px; height: 26px; }
-.workspace-module-card:hover .workspace-module-icon-box {
-    transform: scale(1.1) rotate(5deg);
-    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
+.workspace-module-card:is(:hover, :focus-visible) .workspace-module-icon-box {
+    transform: scale(1.15) rotate(6deg);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.18);
 }
 .workspace-module-name { color: #333; transition: color 0.3s ease; }
 .workspace-module-card:hover .workspace-module-name { color: var(--erp-primary); }
 .workspace-module-subtext { color: var(--erp-primary); }
 .workspace-module-badge { background-color: var(--erp-primary); }
 
-.workspace-module-card:nth-child(2) { animation-delay: 0.05s; }
-.workspace-module-card:nth-child(3) { animation-delay: 0.1s; }
-.workspace-module-card:nth-child(4) { animation-delay: 0.15s; }
-.workspace-module-card:nth-child(5) { animation-delay: 0.2s; }
-.workspace-module-card:nth-child(n+6) { animation-delay: 0.25s; }
 @keyframes erpFadeInUp {
-    from { opacity: 0; transform: translateY(30px); }
+    from { opacity: 0; transform: translateY(20px); }
 }
-@media (prefers-reduced-motion: reduce) { .workspace-module-card { animation: none; } }
+@keyframes erpIconBounce {
+    0% { opacity: 0; transform: translateY(-60px); animation-timing-function: ease-in; }
+    40% { opacity: 1; transform: translateY(0); animation-timing-function: ease-out; }
+    58% { transform: translateY(-22px); animation-timing-function: ease-in; }
+    74% { transform: translateY(0); animation-timing-function: ease-out; }
+    86% { transform: translateY(-8px); animation-timing-function: ease-in; }
+    100% { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .et-ch, .erp-title .et-ch, .workspace-module-card, .workspace-module-icon-box { animation: none; }
+    .workspace-module-card, .workspace-module-card::before, .workspace-module-icon-box { transition: none !important; }
+}
 @media (max-width: 575.98px) { .workspace-module-card { padding: 20px 14px; } }
 
 [data-bs-theme=dark] .workspace-title { color: var(--bs-body-color); }
